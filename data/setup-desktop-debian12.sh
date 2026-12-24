@@ -1,0 +1,526 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# ------------------------------------------------------------------
+# setup-desktop-debian12.sh  -  run from Termux, in the same folder as start.sh
+#   1. Runs ./start.sh to install a desktop environment inside Debian
+#   2. Creates one or more sudo users
+#   3. Generates start-cli-<user>.sh, start-x11-<user>.sh and
+#      start-vnc-<user>.sh for every user created
+#   4. Runs check-desktop.sh to test VNC and X11
+# ------------------------------------------------------------------
+
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+
+[ -f ./start.sh ] || { echo "start.sh not found in $(pwd)"; exit 1; }
+chmod +x ./start.sh
+
+RFSML=$(grep -m1 -E '^(export RFSML|ROOTFS)=' start.sh | cut -d= -f2- | sed 's/[[:space:]]*#.*//; s/^"//; s/"$//')
+[ -d "$RFSML" ] || { echo "Debian rootfs not found at: $RFSML"; exit 1; }
+
+# ==================================================================
+# Shared helpers (Termux side). Needs: RFSML (Debian rootfs path)
+# ==================================================================
+
+# Helper programs installed INSIDE Debian
+write_helpers() {
+    mkdir -p "$RFSML/usr/local/sbin" "$RFSML/usr/local/bin"
+
+    # Runs as root on every login, before switching to the user
+    cat > "$RFSML/usr/local/sbin/desktop-prep" <<'EOF'
+#!/bin/bash
+# Prepare proot for desktop sessions (runs as root)
+mkdir -p /tmp/.X11-unix /tmp/.ICE-unix
+chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix 2>/dev/null
+# If this folder exists GNOME thinks logind is running (it can't in proot)
+rm -rf /run/systemd/seats
+# System D-Bus (GNOME, Cinnamon and others need it)
+if ! dbus-send --system --dest=org.freedesktop.DBus --type=method_call \
+     --print-reply / org.freedesktop.DBus.ListNames >/dev/null 2>&1; then
+    mkdir -p /run/dbus
+    rm -f /run/dbus/pid /run/dbus/system_bus_socket
+    dbus-daemon --system --fork >/dev/null 2>&1
+fi
+# GNOME: a session without parts that crash in proot (they need logind/rfkill
+# and make GNOME show "Oh no! Something has gone wrong")
+S=/usr/share/gnome-session/sessions
+for f in $S/*.session; do
+    [ -f "$f" ] || continue
+    case "$f" in *-proot.session) continue ;; esac
+    sed -e 's/org\.gnome\.SettingsDaemon\.\(Rfkill\|Power\|Wwan\|Smartcard\);//g' \
+        -e '0,/^Name=/s/^\(Name=.*\)/\1 (proot)/' "$f" > "${f%.session}-proot.session"
+done
+exit 0
+EOF
+
+    # Starts the chosen desktop on a display:  desktop-session :0
+    cat > "$RFSML/usr/local/bin/desktop-session" <<'EOF'
+#!/bin/bash
+export DISPLAY="${1:-:0}"
+export PULSE_SERVER=127.0.0.1
+export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
+mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+export XDG_SESSION_TYPE=x11
+export LIBGL_ALWAYS_SOFTWARE=1
+export NO_AT_BRIDGE=1
+xdg-user-dirs-update >/dev/null 2>&1
+SESSION=$(cat /etc/desktop-session 2>/dev/null)
+[ -n "$SESSION" ] || { echo "/etc/desktop-session is empty"; exit 1; }
+case "$SESSION" in *gnome-session*)
+    # Use the proot-safe GNOME session and hide the same parts from autostart
+    SD=/usr/share/gnome-session/sessions
+    if [[ "$SESSION" =~ --session=([^ ]+) ]]; then
+        N=${BASH_REMATCH[1]}
+        [[ "$N" != *-proot ]] && [ -f "$SD/$N-proot.session" ] && \
+            SESSION=${SESSION/--session=$N/--session=$N-proot}
+    elif [ -f "$SD/gnome-proot.session" ]; then
+        SESSION="$SESSION --session=gnome-proot"
+    fi
+    mkdir -p ~/.config/autostart
+    for c in Rfkill Power Wwan Smartcard; do
+        printf '[Desktop Entry]\nType=Application\nName=disabled\nHidden=true\n' \
+            > ~/.config/autostart/org.gnome.SettingsDaemon.$c.desktop
+    done ;;
+esac
+exec dbus-launch --exit-with-session $SESSION
+EOF
+
+    # VNC server + desktop:  vnc-session 1280x720
+    cat > "$RFSML/usr/local/bin/vnc-session" <<'EOF'
+#!/bin/bash
+GEOMETRY="${1:-1280x720}"
+MODE="${2:-local}"          # local = this phone only, lan = other devices too
+mkdir -p ~/.vnc
+if [ ! -f ~/.vnc/passwd ]; then
+    echo "Set a VNC password (6-8 chars):"
+    vncpasswd ~/.vnc/passwd || exit 1
+fi
+rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+LISTEN="-localhost"
+[ "$MODE" = lan ] && LISTEN=""
+Xvnc :1 -geometry "$GEOMETRY" -depth 24 -rfbauth ~/.vnc/passwd $LISTEN >/tmp/xvnc-$(id -u).log 2>&1 &
+VNCPID=$!
+trap 'kill $VNCPID 2>/dev/null; rm -f /tmp/.X1-lock /tmp/.X11-unix/X1' EXIT INT TERM
+for i in $(seq 20); do xdpyinfo -display :1 >/dev/null 2>&1 && break; sleep 0.5; done
+if ! xdpyinfo -display :1 >/dev/null 2>&1; then
+    echo "Xvnc failed to start. Log:"; cat /tmp/xvnc-$(id -u).log; exit 1
+fi
+if [ "$MODE" = lan ]; then
+    echo "VNC ready on port 5901 - reachable from other devices on your network."
+else
+    echo "VNC ready on 127.0.0.1:5901 - connect your VNC viewer now."
+fi
+desktop-session :1
+EOF
+    chmod 755 "$RFSML/usr/local/sbin/desktop-prep" \
+              "$RFSML/usr/local/bin/desktop-session" \
+              "$RFSML/usr/local/bin/vnc-session"
+}
+
+# Generates start-cli/x11/vnc-<user>.sh next to start.sh
+gen_user_scripts() {
+    local U=$1 CLI="start-cli-$1.sh" X11="start-x11-$1.sh" VNC="start-vnc-$1.sh"
+
+    # ---------- start-cli-<user>.sh ----------
+    # Proot starts as root (so sudo works), runs desktop-prep, then su to the user
+    if grep -q '^ROOTFS=' start.sh; then          # Debian 12 style start.sh
+        sed -e "s|^DEB_HOME=[^[:space:]]*|DEB_HOME=/home/$U|" \
+            -e '/^if \[ -z "\$\*" \]; then/,$d' start.sh > "$CLI"
+        cat >> "$CLI" <<EOF
+# Prepare as root, then log in as $U (or run a command as $U)
+if [ -z "\$*" ]; then
+    echo "Welcome to Debian ($U)"
+    "\${cmd[@]}" -c '/usr/local/sbin/desktop-prep; exec su - $U'
+else
+    "\${cmd[@]}" -c '/usr/local/sbin/desktop-prep; exec su - $U -c "\$0"' "\$*"
+fi
+EOF
+    else                                          # Debian 13 style start.sh
+        grep -v '^test -z "\$\*"' start.sh \
+          | sed -e "s|^export THOME=.*|export THOME=/home/$U|" \
+                -e "s|^export MayB=.*|export MayB='-b /sdcard:/home/$U/sdcard -b /data/data/com.termux/files:/home/$U/termux'|" \
+                -e "s|Hi Debian13|Hi Debian13 ($U)|" > "$CLI"
+        cat >> "$CLI" <<EOF
+# Prepare as root, then log in as $U (or run a command as $U)
+if [ -z "\$*" ]; then
+    info
+    exec \$command -c '/usr/local/sbin/desktop-prep; exec su - $U'
+else
+    exec \$command -c '/usr/local/sbin/desktop-prep; exec su - $U -c "\$0"' "\$*"
+fi
+EOF
+    fi
+
+    # ---------- start-x11-<user>.sh ----------
+    cat > "$X11" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+
+command -v termux-x11 >/dev/null || {
+    echo "termux-x11 is not installed. Run: pkg install x11-repo && pkg install termux-x11-nightly"; exit 1; }
+
+# Sound
+pulseaudio --start --exit-idle-time=-1 \
+  --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
+
+# Restart the Termux:X11 server on display :0
+pkill -f "com.termux.x11" 2>/dev/null; sleep 1
+mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
+rm -f "$TMPDIR/.X11-unix/X0" "$TMPDIR/.X0-lock"
+export XDG_RUNTIME_DIR="$TMPDIR"
+termux-x11 :0 >"$TMPDIR/termux-x11.log" 2>&1 &
+for i in $(seq 20); do [ -S "$TMPDIR/.X11-unix/X0" ] && break; sleep 0.5; done
+if [ ! -S "$TMPDIR/.X11-unix/X0" ]; then
+    echo "Termux:X11 server did not start. Log:"; cat "$TMPDIR/termux-x11.log"; exit 1
+fi
+am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1
+echo "Termux:X11 started - switch to the Termux:X11 app."
+
+# Stop the Termux:X11 server when the desktop ends (also on Ctrl+C or closing Termux)
+stop_x11() { pkill termux-x11 2>/dev/null; pkill -f "com.termux.x11" 2>/dev/null; }
+trap stop_x11 EXIT
+trap 'exit 130' INT TERM HUP
+
+./start-cli-__USER__.sh 'desktop-session :0'
+EOF
+
+    # ---------- start-vnc-<user>.sh ----------
+    cat > "$VNC" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+# Usage: ./start-vnc-__USER__.sh [WIDTHxHEIGHT] [lan]
+#   ./start-vnc-__USER__.sh               -> 1280x720, this phone only
+#   ./start-vnc-__USER__.sh 1920x1080 lan -> reachable from your laptop on the same Wi-Fi
+GEOM=1280x720; MODE=local
+for a in "$@"; do
+    case "$a" in
+        lan|--lan) MODE=lan ;;
+        *x*)       GEOM="$a" ;;
+    esac
+done
+pulseaudio --start --exit-idle-time=-1 \
+  --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
+echo "Starting VNC (display :1, port 5901). Press Ctrl+C here to stop."
+if [ "$MODE" = lan ]; then
+    IPS=$( (ifconfig 2>/dev/null || ip -4 addr 2>/dev/null) \
+           | grep -oE 'inet (addr:)?[0-9.]+' | grep -oE '[0-9.]+$' | grep -v '^127\.')
+    if [ -n "$IPS" ]; then
+        echo "From your laptop, connect a VNC viewer to:"
+        for ip in $IPS; do echo "    $ip:5901"; done
+    else
+        echo "Couldn't read the phone's IP. Find it in Settings > About phone > Status (Wi-Fi IP),"
+        echo "then connect your laptop's VNC viewer to <that IP>:5901"
+    fi
+    echo "Anyone on this network can reach the VNC login - use a strong VNC password."
+fi
+./start-cli-__USER__.sh "vnc-session $GEOM $MODE"
+EOF
+
+    sed -i "s|__USER__|$U|g" "$X11" "$VNC"
+    chmod +x "$CLI" "$X11" "$VNC"
+    GENERATED+=("$CLI" "$X11" "$VNC")
+}
+
+# Writes check-desktop.sh (VNC + X11 self-test)
+write_check_script() {
+    cat > check-desktop.sh <<'CHECK'
+#!/data/data/com.termux/files/usr/bin/bash
+# check-desktop.sh [user] - tests the VNC and X11 setup
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+U=${1:-$(ls start-cli-*.sh 2>/dev/null | head -1 | sed 's/^start-cli-//; s/\.sh$//')}
+[ -n "$U" ] && [ -f "start-cli-$U.sh" ] || { echo "No start-cli-<user>.sh found"; exit 1; }
+FAILS=0
+pass() { echo "  [PASS] $*"; }
+fail() { echo "  [FAIL] $*"; FAILS=$((FAILS+1)); }
+warn() { echo "  [WARN] $*"; }
+
+echo "========== Desktop check for user: $U =========="
+echo "-- Debian --"
+CHK=$(cat <<'EOF'
+for b in Xvnc vncpasswd xdpyinfo dbus-launch desktop-session vnc-session; do
+    command -v $b >/dev/null && echo "OK $b" || echo "MISSING $b"; done
+set -- $(cat /etc/desktop-session 2>/dev/null)
+while [ "$1" = env ] || [[ "$1" == *=* ]]; do shift; done
+[ -n "$1" ] && command -v "$1" >/dev/null && echo "OK desktop:$1" || echo "MISSING desktop:${1:-/etc/desktop-session}"
+dbus-send --system --dest=org.freedesktop.DBus --type=method_call --print-reply / \
+    org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo "OK system-dbus" || echo "MISSING system-dbus"
+[ -d /run/systemd/seats ] && echo "MISSING logind-marker-removed" || echo "OK logind-marker-removed"
+id -nG | grep -qw sudo && echo "OK sudo-group" || echo "MISSING sudo-group"
+EOF
+)
+while read -r st name; do
+    [ "$st" = OK ] && pass "$name" || { [ "$st" = MISSING ] && fail "$name"; }
+done < <(./start-cli-$U.sh "$CHK" 2>/dev/null)
+
+echo "-- VNC --"
+VT=$(cat <<'EOF'
+rm -f /tmp/.X9-lock /tmp/.X11-unix/X9
+Xvnc :9 -geometry 640x480 -depth 24 -SecurityTypes None -localhost >/dev/null 2>&1 &
+P=$!; r=1
+for i in $(seq 20); do xdpyinfo -display :9 >/dev/null 2>&1 && { r=0; break; }; sleep 0.5; done
+kill $P 2>/dev/null; wait $P 2>/dev/null; rm -f /tmp/.X9-lock /tmp/.X11-unix/X9
+exit $r
+EOF
+)
+./start-cli-$U.sh "$VT" >/dev/null 2>&1 && pass "Xvnc starts and accepts connections" \
+    || fail "Xvnc test server did not start"
+
+echo "-- Termux:X11 --"
+command -v pulseaudio >/dev/null && pass "pulseaudio installed" || warn "pulseaudio missing (no sound)"
+pm path com.termux.x11 >/dev/null 2>&1 && pass "Termux:X11 app installed" \
+    || warn "Couldn't verify the Termux:X11 app (ignore this if the app opens)"
+if command -v termux-x11 >/dev/null; then
+    pass "termux-x11 package installed"
+    mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
+    rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
+    termux-x11 :9 >/dev/null 2>&1 &
+    XP=$!
+    ./start-cli-$U.sh 'for i in $(seq 20); do xdpyinfo -display :9 >/dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1' >/dev/null 2>&1 \
+        && pass "Termux:X11 server starts and Debian can connect" \
+        || fail "Termux:X11 test server did not respond on :9"
+    kill $XP 2>/dev/null; pkill -f "com.termux.x11.* :9" 2>/dev/null
+    rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
+else
+    fail "termux-x11 not installed (pkg install x11-repo && pkg install termux-x11-nightly)"
+fi
+
+echo "================================================"
+[ $FAILS -eq 0 ] && echo "All checks passed." || echo "$FAILS check(s) failed."
+exit $FAILS
+CHECK
+    chmod +x check-desktop.sh
+}
+
+STATE_DIR="$RFSML/root/.de-setup"
+rm -rf "$STATE_DIR"
+mkdir -p "$STATE_DIR"
+
+# ------------------------------------------------------------------
+# Inner script: runs INSIDE Debian (as root) via ./start.sh
+# ------------------------------------------------------------------
+cat > "$STATE_DIR/inner.sh" <<'INNER'
+#!/bin/bash
+STATE=/root/.de-setup
+export DEBIAN_FRONTEND=noninteractive
+
+ask_yn() {  # ask_yn "question" default(y/n)
+    local a def=$2 hint="[y/N]"
+    [ "$def" = y ] && hint="[Y/n]"
+    while true; do
+        read -rp "$1 $hint " a
+        a=${a:-$def}
+        case "$a" in [Yy]*) return 0 ;; [Nn]*) return 1 ;; esac
+    done
+}
+
+echo
+echo "=========== Choose a desktop environment ==========="
+echo "  1) XFCE        (recommended - light, works best in proot)"
+echo "  2) LXQt        (very light, Qt based)"
+echo "  3) LXDE        (lightest)"
+echo "  4) MATE        (classic GNOME 2 style)"
+echo "  5) KDE Plasma  (heavy, slowest to install/run)"
+echo "  6) Cinnamon    (Linux Mint style, heavy, software-rendered)"
+echo "  7) Ubuntu-style GNOME  (GNOME + Yaru theme + left dock,"
+echo "                          heaviest, experimental in proot)"
+echo "  8) Budgie      (modern and simple, GNOME based, heavy)"
+echo "  9) Enlightenment (very light, unique look)"
+echo "  -------- Lightweight window managers --------"
+echo " 10) Openbox     (right-click menu + tint2 taskbar)"
+echo " 11) IceWM       (classic Windows style, start menu)"
+echo " 12) Fluxbox     (minimal, right-click menu)"
+echo " 13) i3          (tiling, keyboard driven)"
+echo " 14) Window Maker (retro NeXTSTEP style)"
+echo "===================================================="
+while true; do
+    read -rp "Enter choice [1-14]: " c
+    case "$c" in
+        1) NAME="XFCE";       PKGS="xfce4 xfce4-goodies xfce4-terminal"; SESSION="startxfce4" ;;
+        2) NAME="LXQt";       PKGS="lxqt-core qterminal";                SESSION="startlxqt" ;;
+        3) NAME="LXDE";       PKGS="lxde-core lxterminal";               SESSION="startlxde" ;;
+        4) NAME="MATE";       PKGS="mate-desktop-environment-core mate-terminal"; SESSION="mate-session" ;;
+        5) NAME="KDE Plasma"; PKGS="kde-plasma-desktop konsole";         SESSION="startplasma-x11" ;;
+        6) NAME="Cinnamon";   PKGS="cinnamon-core gnome-terminal";       SESSION="cinnamon-session" ;;
+        7) NAME="Ubuntu-style GNOME"
+           PKGS="gnome-core gnome-tweaks gnome-shell-extension-dashtodock gnome-shell-extension-appindicator yaru-theme-gtk yaru-theme-icon yaru-theme-gnome-shell yaru-theme-sound"
+           SESSION="env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=GNOME gnome-session --builtin" ;;
+        8) NAME="Budgie";     PKGS="budgie-desktop gnome-terminal";      SESSION="budgie-desktop" ;;
+        9) NAME="Enlightenment"; PKGS="enlightenment terminology";       SESSION="enlightenment_start" ;;
+        10) NAME="Openbox";   PKGS="openbox obconf tint2 menu lxterminal pcmanfm"; SESSION="openbox-session" ;;
+        11) NAME="IceWM";     PKGS="icewm lxterminal pcmanfm";           SESSION="icewm-session" ;;
+        12) NAME="Fluxbox";   PKGS="fluxbox menu lxterminal pcmanfm";    SESSION="startfluxbox" ;;
+        13) NAME="i3";        PKGS="i3 lxterminal";                      SESSION="i3" ;;
+        14) NAME="Window Maker"; PKGS="wmaker menu lxterminal";          SESSION="wmaker" ;;
+        *) echo "Invalid choice"; continue ;;
+    esac
+    break
+done
+
+# Alacarte (menu editor) for the full desktops, whose menus read standard
+# app shortcuts. Window managers (10-14) use their own menu files, so skip.
+[ "$c" -le 9 ] && PKGS="$PKGS alacarte"
+
+echo
+echo ">>> Installing $NAME ..."
+apt-get update || { echo "apt update failed"; exit 1; }
+# start.sh uses en_US.UTF-8, so generate that locale first (avoids locale warnings)
+apt-get install -y locales
+sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+locale-gen
+apt-get install -y sudo dbus-x11 tigervnc-standalone-server tigervnc-common \
+    xfonts-base fonts-dejavu-core libgl1-mesa-dri dbus x11-utils xdg-user-dirs $PKGS || { echo "Install failed"; exit 1; }
+
+# Budgie runs through gnome-session: use its session file if present, so the
+# proot-safe copy (made by desktop-prep) can be used
+if [ "$c" = 8 ]; then
+    BS=$(ls /usr/share/gnome-session/sessions/ 2>/dev/null | grep -i '^budgie.*\.session$' | head -1)
+    [ -n "$BS" ] && SESSION="env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Budgie:GNOME gnome-session --builtin --session=${BS%.session}"
+fi
+# Openbox: start the tint2 taskbar with it
+if [ "$c" = 10 ]; then
+    grep -qs '^tint2' /etc/xdg/openbox/autostart || echo 'tint2 &' >> /etc/xdg/openbox/autostart
+fi
+
+echo "$SESSION" > "$STATE/session"
+echo "$NAME"    > "$STATE/de_name"
+
+# Ubuntu look: system-wide GNOME defaults (Yaru theme, dock on the left,
+# app indicators, minimize/maximize buttons). Users can still change them.
+if [ "$c" = 7 ]; then
+    mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+    printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+    cat > /etc/dconf/db/local.d/00-ubuntu-look <<'DCONF'
+[org/gnome/shell]
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'appindicatorsupport@rgcjonas.gmail.com']
+favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop']
+
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='LEFT'
+disable-overview-on-startup=true
+extend-height=true
+dock-fixed=true
+dash-max-icon-size=40
+show-trash=true
+click-action='minimize'
+
+[org/gnome/desktop/interface]
+gtk-theme='Yaru'
+icon-theme='Yaru'
+cursor-theme='Yaru'
+color-scheme='prefer-light'
+enable-animations=false
+
+[org/gnome/desktop/wm/preferences]
+button-layout=':minimize,maximize,close'
+
+[org/gnome/desktop/sound]
+theme-name='Yaru'
+DCONF
+    dconf update
+fi
+
+# Make sudo usable inside proot
+chown root:root /usr/bin/sudo && chmod 4755 /usr/bin/sudo
+grep -q "$(hostname)" /etc/hosts 2>/dev/null || echo "127.0.0.1 $(hostname)" >> /etc/hosts
+
+create_user() {
+    local u
+    while true; do
+        read -rp "Username (lowercase): " u
+        if [[ ! "$u" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+            echo "Invalid username. Use lowercase letters, digits, _ or -."; continue
+        fi
+        if grep -qx "$u" "$STATE/users" 2>/dev/null; then
+            echo "Already added in this session."; continue
+        fi
+        break
+    done
+
+    if id "$u" &>/dev/null; then
+        echo "User '$u' already exists - adding to sudo group and reusing."
+    else
+        useradd -m -s /bin/bash "$u" || { echo "useradd failed"; return 1; }
+        echo "Set a password for $u:"
+        until passwd "$u"; do echo "Try again."; done
+    fi
+
+    usermod -aG sudo,audio,video "$u" 2>/dev/null || usermod -aG sudo "$u"
+
+    if ask_yn "Allow '$u' to use sudo WITHOUT a password?" n; then
+        echo "$u ALL=(ALL:ALL) NOPASSWD:ALL" > "/etc/sudoers.d/$u"
+    else
+        echo "$u ALL=(ALL:ALL) ALL" > "/etc/sudoers.d/$u"
+    fi
+    chmod 440 "/etc/sudoers.d/$u"
+    visudo -cf "/etc/sudoers.d/$u" >/dev/null || { echo "sudoers error, removing"; rm -f "/etc/sudoers.d/$u"; }
+
+    # Mount points used by the generated start scripts
+    mkdir -p "/home/$u/sdcard" "/home/$u/termux"
+    chown "$u:$u" "/home/$u/sdcard" "/home/$u/termux"
+
+    echo "$u" >> "$STATE/users"
+    echo ">>> User '$u' created with sudo access."
+}
+
+echo
+if ask_yn "Do you want to create a user?" y; then
+    create_user
+    while ask_yn "Do you want to add another user?" n; do
+        create_user
+    done
+fi
+echo ">>> Debian side done."
+INNER
+
+# ------------------------------------------------------------------
+# 1. Run ./start.sh with the inner script
+# ------------------------------------------------------------------
+echo ">>> Starting Debian via ./start.sh ..."
+./start.sh "bash /root/.de-setup/inner.sh"
+
+if [ ! -f "$STATE_DIR/session" ]; then
+    echo "Desktop installation did not finish. Nothing generated."
+    exit 1
+fi
+SESSION=$(cat "$STATE_DIR/session")
+DE_NAME=$(cat "$STATE_DIR/de_name")
+
+if [ ! -s "$STATE_DIR/users" ]; then
+    echo "$DE_NAME installed. No users created, so no start scripts generated."
+    rm -rf "$STATE_DIR"
+    exit 0
+fi
+
+# ------------------------------------------------------------------
+# Termux side packages for X11 + sound
+# ------------------------------------------------------------------
+echo ">>> Installing Termux:X11 and PulseAudio in Termux ..."
+pkg install -y x11-repo
+pkg install -y termux-x11-nightly pulseaudio net-tools
+
+# ------------------------------------------------------------------
+# 2. Helpers inside Debian + per-user scripts
+# ------------------------------------------------------------------
+write_helpers
+echo "$SESSION" > "$RFSML/etc/desktop-session"
+
+GENERATED=()
+while read -r U; do
+    [ -n "$U" ] && gen_user_scripts "$U"
+done < "$STATE_DIR/users"
+FIRST_USER=$(head -1 "$STATE_DIR/users")
+rm -rf "$STATE_DIR"
+
+write_check_script
+
+echo
+echo "================ Done ================"
+echo "Desktop: $DE_NAME"
+echo "Generated scripts:"
+for f in "${GENERATED[@]}" check-desktop.sh; do echo "  ./$f"; done
+echo "======================================"
+echo
+echo ">>> Checking VNC and X11 ..."
+./check-desktop.sh "$FIRST_USER"
+echo
+echo "X11 : ./start-x11-<user>.sh   (needs the Termux:X11 app)"
+echo "VNC : ./start-vnc-<user>.sh [1280x720] [lan], then connect to 127.0.0.1:5901"
+echo "      (add 'lan' to connect from a laptop on the same Wi-Fi)"
