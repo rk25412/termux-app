@@ -24,7 +24,7 @@
 
 Files: `data/debian12-rootfs.tar.xz`, `data/setup-desktop-debian12.sh`
 
-SHA-256 of the tarball: `1c90667607003d8df7d6b3651cf02ea6bd0bcc63f0f71f991c6b6baefc509d99`
+SHA-256 of the tarball: `9faa068d902665950721d762202f494c977be0563c4006bfc7591e5d3f6d4427`
 
 ## Phase 0: Setup
 
@@ -66,10 +66,10 @@ The Java code and namespace stay under `com.termux`.
 - [ ] Unpack it after the bootstrap step in `TermuxInstaller.java`, with a progress message (Claude)
 - [ ] Generate SSH host keys on first launch (Claude)
 - [ ] Never overwrite an existing Debian when the app updates (Claude)
-- [ ] Change the `com.termux` paths in `start.sh` and the desktop script (Claude)
-- [ ] Fix the false `sudo-group` failure in the desktop script's self-test (Claude)
+- [x] Change the `com.termux` paths in `start.sh` and the desktop script (Claude)
+- [x] Fix the false `sudo-group` failure in the desktop script's self-test (Claude)
 - [ ] Make `pkg install` explain that it isn't supported, since the official repos only have `com.termux` packages (Claude)
-- [ ] Repack the tarball and update its SHA-256 in this file (Claude)
+- [x] Repack the tarball and update its SHA-256 in this file (Claude)
 - [ ] **Done when:** a fresh install reaches a Debian shell without downloading anything
 
 ## Phase 4: Build in Termux:X11
@@ -80,7 +80,7 @@ The Java code and namespace stay under `com.termux`.
 - [ ] Align the Android Gradle Plugin versions: 8.13.2 here, 9.3.1 upstream (Claude)
 - [ ] Merge the `LorieApp` startup code into `TermuxApplication` (Claude)
 - [ ] Build the `termux-x11` launcher for the new package name (Claude)
-- [ ] Make the desktop script open the built-in X11 screen instead of installing packages with `pkg` (Claude)
+- [ ] Make the desktop script open the built-in X11 screen, then repack the tarball (Claude)
 - [ ] **Done when:** `./start-x11-<user>.sh` shows XFCE without the separate Termux:X11 app
 
 ## Phase 5: Finish and release

@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/data/data/termux.debian12/files/usr/bin/bash
 # ------------------------------------------------------------------
 # setup-desktop-debian12.sh  -  run from Termux, in the same folder as start.sh
 #   1. Runs ./start.sh to install a desktop environment inside Debian
@@ -136,7 +136,7 @@ EOF
     else                                          # Debian 13 style start.sh
         grep -v '^test -z "\$\*"' start.sh \
           | sed -e "s|^export THOME=.*|export THOME=/home/$U|" \
-                -e "s|^export MayB=.*|export MayB='-b /sdcard:/home/$U/sdcard -b /data/data/com.termux/files:/home/$U/termux'|" \
+                -e "s|^export MayB=.*|export MayB='-b /sdcard:/home/$U/sdcard -b /data/data/termux.debian12/files:/home/$U/termux'|" \
                 -e "s|Hi Debian13|Hi Debian13 ($U)|" > "$CLI"
         cat >> "$CLI" <<EOF
 # Prepare as root, then log in as $U (or run a command as $U)
@@ -151,11 +151,11 @@ EOF
 
     # ---------- start-x11-<user>.sh ----------
     cat > "$X11" <<'EOF'
-#!/data/data/com.termux/files/usr/bin/bash
+#!/data/data/termux.debian12/files/usr/bin/bash
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
 command -v termux-x11 >/dev/null || {
-    echo "termux-x11 is not installed. Run: pkg install x11-repo && pkg install termux-x11-nightly"; exit 1; }
+    echo "X11 is not available in this version of the app. Use ./start-vnc-__USER__.sh instead."; exit 1; }
 
 # Sound
 pulseaudio --start --exit-idle-time=-1 \
@@ -184,7 +184,7 @@ EOF
 
     # ---------- start-vnc-<user>.sh ----------
     cat > "$VNC" <<'EOF'
-#!/data/data/com.termux/files/usr/bin/bash
+#!/data/data/termux.debian12/files/usr/bin/bash
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 # Usage: ./start-vnc-__USER__.sh [WIDTHxHEIGHT] [lan]
 #   ./start-vnc-__USER__.sh               -> 1280x720, this phone only
@@ -222,7 +222,7 @@ EOF
 # Writes check-desktop.sh (VNC + X11 self-test)
 write_check_script() {
     cat > check-desktop.sh <<'CHECK'
-#!/data/data/com.termux/files/usr/bin/bash
+#!/data/data/termux.debian12/files/usr/bin/bash
 # check-desktop.sh [user] - tests the VNC and X11 setup
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 U=${1:-$(ls start-cli-*.sh 2>/dev/null | head -1 | sed 's/^start-cli-//; s/\.sh$//')}
@@ -243,7 +243,7 @@ while [ "$1" = env ] || [[ "$1" == *=* ]]; do shift; done
 dbus-send --system --dest=org.freedesktop.DBus --type=method_call --print-reply / \
     org.freedesktop.DBus.ListNames >/dev/null 2>&1 && echo "OK system-dbus" || echo "MISSING system-dbus"
 [ -d /run/systemd/seats ] && echo "MISSING logind-marker-removed" || echo "OK logind-marker-removed"
-id -nG | grep -qw sudo && echo "OK sudo-group" || echo "MISSING sudo-group"
+id -nG "$(id -un)" | grep -qw sudo && echo "OK sudo-group" || echo "MISSING sudo-group"
 EOF
 )
 while read -r st name; do
@@ -265,8 +265,6 @@ EOF
 
 echo "-- Termux:X11 --"
 command -v pulseaudio >/dev/null && pass "pulseaudio installed" || warn "pulseaudio missing (no sound)"
-pm path com.termux.x11 >/dev/null 2>&1 && pass "Termux:X11 app installed" \
-    || warn "Couldn't verify the Termux:X11 app (ignore this if the app opens)"
 if command -v termux-x11 >/dev/null; then
     pass "termux-x11 package installed"
     mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
@@ -279,7 +277,7 @@ if command -v termux-x11 >/dev/null; then
     kill $XP 2>/dev/null; pkill -f "com.termux.x11.* :9" 2>/dev/null
     rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
 else
-    fail "termux-x11 not installed (pkg install x11-repo && pkg install termux-x11-nightly)"
+    warn "X11 is not available in this version of the app (use VNC)"
 fi
 
 echo "================================================"
@@ -490,13 +488,6 @@ if [ ! -s "$STATE_DIR/users" ]; then
 fi
 
 # ------------------------------------------------------------------
-# Termux side packages for X11 + sound
-# ------------------------------------------------------------------
-echo ">>> Installing Termux:X11 and PulseAudio in Termux ..."
-pkg install -y x11-repo
-pkg install -y termux-x11-nightly pulseaudio net-tools
-
-# ------------------------------------------------------------------
 # 2. Helpers inside Debian + per-user scripts
 # ------------------------------------------------------------------
 write_helpers
@@ -521,6 +512,6 @@ echo
 echo ">>> Checking VNC and X11 ..."
 ./check-desktop.sh "$FIRST_USER"
 echo
-echo "X11 : ./start-x11-<user>.sh   (needs the Termux:X11 app)"
+echo "X11 : ./start-x11-<user>.sh   (not in this version of the app yet)"
 echo "VNC : ./start-vnc-<user>.sh [1280x720] [lan], then connect to 127.0.0.1:5901"
 echo "      (add 'lan' to connect from a laptop on the same Wi-Fi)"
