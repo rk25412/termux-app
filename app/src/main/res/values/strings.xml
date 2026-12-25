@@ -41,6 +41,15 @@
 
 
 
+    <!-- Debian Installation -->
+    <string name="debian_installer_body">Installing Debian… %1$d%%</string>
+    <string name="debian_installer_finishing">Finishing Debian installation…</string>
+    <string name="debian_error_title">Unable to install Debian</string>
+    <string name="debian_error_continue">Continue without Debian</string>
+    <string name="debian_error_low_storage">Not enough free storage. Installing Debian needs %1$d MB, but only %2$d MB are available.</string>
+
+
+
     <!-- Terminal Sidebar and Shortcuts -->
     <string name="action_new_session">New session</string>
     <string name="action_new_session_failsafe">Failsafe</string>

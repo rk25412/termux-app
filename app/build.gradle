@@ -118,6 +118,15 @@ android {
         }
     }
 
+    sourceSets {
+        main.assets.srcDir layout.buildDirectory.dir("debianAssets")
+    }
+
+    androidResources {
+        // Already compressed. Must be stored as is for AssetManager.openFd() in DebianInstaller.
+        noCompress "xz"
+    }
+
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
@@ -220,6 +229,16 @@ task downloadBootstraps() {
         downloadBootstrap("aarch64", checksum, version)
     }
 }
+
+// Used by DebianInstaller
+task copyDebianRootfs(type: Sync) {
+    from(rootProject.file("data")) {
+        include "debian12-rootfs.tar.xz"
+    }
+    into layout.buildDirectory.dir("debianAssets")
+}
+
+preBuild.dependsOn(copyDebianRootfs)
 
 afterEvaluate {
     android.applicationVariants.all { variant ->

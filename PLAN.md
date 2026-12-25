@@ -62,10 +62,10 @@ The Java code and namespace stay under `com.termux`.
 
 ## Phase 3: Bundle Debian
 
-- [ ] Put the Debian tarball in the APK (Claude)
-- [ ] Unpack it after the bootstrap step in `TermuxInstaller.java`, with a progress message (Claude)
-- [ ] Generate SSH host keys on first launch (Claude)
-- [ ] Never overwrite an existing Debian when the app updates (Claude)
+- [x] Put the Debian tarball in the APK (Claude)
+- [x] Unpack it after the bootstrap step, with a progress message, in `DebianInstaller.java` (Claude)
+- [x] Generate SSH host keys on first launch (Claude)
+- [x] Never overwrite an existing Debian when the app updates (Claude)
 - [x] Change the `com.termux` paths in `start.sh` and the desktop script (Claude)
 - [x] Fix the false `sudo-group` failure in the desktop script's self-test (Claude)
 - [ ] Make `pkg install` explain that it isn't supported, since the official repos only have `com.termux` packages (Claude)
