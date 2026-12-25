@@ -7,7 +7,7 @@
 ## Progress
 
 - [x] Debian package
-- [ ] Phase 0: Setup
+- [x] Phase 0: Setup
 - [ ] Phase 1: Rebuild the Termux packages
 - [ ] Phase 2: Rename the app
 - [ ] Phase 3: Bundle Debian
@@ -29,17 +29,19 @@ SHA-256 of the tarball: `1c90667607003d8df7d6b3651cf02ea6bd0bcc63f0f71f991c6b6ba
 ## Phase 0: Setup
 
 - [x] Confirm the final package name, `termux.debian12` (Ravi). Changing it later means rebuilding everything.
-- [ ] Fork [termux-packages](https://github.com/termux/termux-packages) and enable Actions on the fork (Ravi)
-- [ ] Install NDK `29.0.14206865` in Android Studio: SDK Manager > SDK Tools > Show Package Details (Ravi)
-- [ ] Commit the two files in `data/` (Ravi)
+- [x] Fork [termux-packages](https://github.com/termux/termux-packages) and enable Actions on the fork (Ravi)
+- [x] Install NDK `29.0.14206865` in Android Studio: SDK Manager > SDK Tools > Show Package Details (Ravi)
+- [x] Commit the two files in `data/` (Ravi)
 
 ## Phase 1: Rebuild the Termux packages
 
 Runs on GitHub Actions, in the `termux-packages` fork.
 
 - [x] Set `TERMUX_APP__PACKAGE_NAME="termux.debian12"` in `scripts/properties.sh` (Claude)
-- [ ] Write an arm64 build workflow (Claude)
-- [ ] Trial build of `bash` and `proot` only (Claude)
+- [x] Write an arm64 build workflow (Claude)
+- [x] Trial build of `bash` and `proot` only (Claude)
+- [x] Make `termux-tools` use the new package name (Claude)
+- [x] Prepare the full build: package filter, bootstrap check and release step (Claude)
 - [ ] Build the full bootstrap, adding `proot`, `openssh`, `pulseaudio` and `xkeyboard-config` (Claude)
 - [ ] Publish `bootstrap-aarch64.zip` as a release on the fork, with its SHA-256 (Claude)
 - [ ] **Done when:** no file in the zip contains `/data/data/com.termux/`
@@ -48,13 +50,14 @@ Runs on GitHub Actions, in the `termux-packages` fork.
 
 The Java code and namespace stay under `com.termux`.
 
-- [ ] Create a branch for the rename (Claude)
-- [ ] Set `applicationId`, `TERMUX_PACKAGE_NAME` and the app name in `app/build.gradle` (Claude)
-- [ ] Update `TermuxConstants.java` (Claude)
-- [ ] Update `strings.xml` in `app` and `termux-shared` (Claude)
-- [ ] Update `shortcuts.xml` and the preferences XML files (Claude)
+- [x] Create a branch for the rename (Claude)
+- [x] Set `applicationId`, `TERMUX_PACKAGE_NAME` and the app name in `app/build.gradle` (Claude)
+- [x] Update `TermuxConstants.java` (Claude)
+- [x] Keep Java class names under `com.termux.app` where `TermuxConstants` builds them from the package name (Claude)
+- [x] Update `strings.xml` in `app` and `termux-shared` (Claude)
+- [x] Update `shortcuts.xml` and the preferences XML files (Claude)
 - [ ] Use the new bootstrap and checksum instead of the official download (Claude)
-- [ ] Build for arm64 only (Claude)
+- [x] Build for arm64 only (Claude)
 - [ ] **Done when:** the app installs next to ZeroTermux, and `bash`, `proot` and `ssh` run
 
 ## Phase 3: Bundle Debian
@@ -65,6 +68,7 @@ The Java code and namespace stay under `com.termux`.
 - [ ] Never overwrite an existing Debian when the app updates (Claude)
 - [ ] Change the `com.termux` paths in `start.sh` and the desktop script (Claude)
 - [ ] Fix the false `sudo-group` failure in the desktop script's self-test (Claude)
+- [ ] Make `pkg install` explain that it isn't supported, since the official repos only have `com.termux` packages (Claude)
 - [ ] Repack the tarball and update its SHA-256 in this file (Claude)
 - [ ] **Done when:** a fresh install reaches a Debian shell without downloading anything
 
