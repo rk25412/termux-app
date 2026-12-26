@@ -382,6 +382,12 @@ if [ "$c" = 10 ]; then
     grep -qs '^tint2' /etc/xdg/openbox/autostart || echo 'tint2 &' >> /etc/xdg/openbox/autostart
 fi
 
+# LXDE: its password helper needs a login service (logind) that can't run here, and
+# shows "No session for pid" at every start. Replace it with a command that does nothing.
+if [ "$c" = 3 ]; then
+    dpkg-divert --local --rename --add /usr/bin/lxpolkit >/dev/null && ln -sf /bin/true /usr/bin/lxpolkit
+fi
+
 echo "$SESSION" > "$STATE/session"
 echo "$NAME"    > "$STATE/de_name"
 

@@ -24,7 +24,7 @@
 
 Files: `data/debian12-rootfs.tar.xz`, `data/setup-desktop-debian12.sh`
 
-SHA-256 of the tarball: `1ebb319dbefeb3562bcd6cc4369abbd93d72ca931de3df8fa7ceb76259a342ae`
+SHA-256 of the tarball: `cad8d89d8d8b16fe4bc778b88f610baffe68b3b43780b73c8d4ce9e384a4a1f8`
 
 ## Phase 0: Setup
 
@@ -121,4 +121,5 @@ Release:
 - `pkg install` won't work without our own package repo. `apt` inside Debian works normally.
 - Google Play isn't an option: the app must target SDK 28 to run programs from its data folder.
 - arm64 phones only.
+- LXDE: starting `lxterminal` from the **Run** window does nothing. Use the menu instead.
 - Google Play Protect may block the install with "Unsafe app blocked", because the app targets SDK 28. Tap **More details > Install anyway**; **Got it** cancels the install. Put this in the release notes.
