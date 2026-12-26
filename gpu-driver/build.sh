@@ -36,7 +36,7 @@ apt-get install -qy --no-install-recommends \
     python3 python3-mako python3-yaml python3-packaging \
     libdrm-dev libglvnd-dev libexpat1-dev libzstd-dev zlib1g-dev \
     libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxrandr-dev libxxf86vm-dev \
-    libxshmfence-dev libxcb1-dev libxcb-dri3-dev libxcb-glx0-dev libxcb-keysyms1-dev \
+    libxshmfence-dev libxcb1-dev libxcb-dri3-dev libxcb-glx0-dev \
     libxcb-present-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-sync-dev libxcb-xfixes0-dev
 apt-get install -qy --no-install-recommends -t bookworm-backports meson
 
@@ -54,8 +54,10 @@ fetch "$MESA_REPO" "$MESA_COMMIT" "$WORK/mesa"
 # zink:      OpenGL through Turnip
 # virgl:     OpenGL through a server in the app, for other GPUs
 # softpipe:  only so the build can be tested without a GPU
+# nofallback: don't download and add libraries that only Mesa's debugging tools use
+# libxcb-keysyms is left out on purpose: it's optional, and not every desktop has it
 meson setup "$WORK/build" "$WORK/mesa" \
-    --prefix="$PREFIX" --libdir=lib \
+    --prefix="$PREFIX" --libdir=lib --wrap-mode=nofallback \
     -Dbuildtype=release -Db_ndebug=true -Dstrip=true \
     -Dplatforms=x11 -Dglx=dri -Degl=enabled -Dgbm=enabled -Dglvnd=enabled \
     -Dgles1=disabled -Dgles2=enabled \

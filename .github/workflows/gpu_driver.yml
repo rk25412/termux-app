@@ -41,6 +41,7 @@ jobs:
       - name: Show the reason for a failure on the run page
         if: failure()
         run: |
-          log="$(tail -n 45 run.log | tail -c 3800)"
+          # apt ends lines with \r\n, and GitHub cuts the message at a \r
+          log="$(tr -d '\r' < run.log | tail -n 45 | tail -c 3800)"
           log="${log//'%'/%25}"
           echo "::error title=End of the log::${log//$'\n'/%0A}"
