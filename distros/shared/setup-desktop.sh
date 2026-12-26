@@ -53,13 +53,14 @@ if ! dbus-send --system --dest=org.freedesktop.DBus --type=method_call \
     rm -f /run/dbus/pid /run/dbus/system_bus_socket
     dbus-daemon --system --fork >/dev/null 2>&1
 fi
-# GNOME: a session without parts that crash in proot (they need logind/rfkill
-# and make GNOME show "Oh no! Something has gone wrong")
+# GNOME and Budgie: a session without parts that crash in proot (they need logind/rfkill
+# and make the desktop show "Oh no! Something has gone wrong")
 S=/usr/share/gnome-session/sessions
 for f in $S/*.session; do
     [ -f "$f" ] || continue
     case "$f" in *-proot.session) continue ;; esac
     sed -e 's/org\.gnome\.SettingsDaemon\.\(Rfkill\|Power\|Wwan\|Smartcard\);//g' \
+        -e 's/org\.buddiesofbudgie\.BudgiePolkit;//g' \
         -e '0,/^Name=/s/^\(Name=.*\)/\1 (proot)/' "$f" > "${f%.session}-proot.session"
 done
 exit 0
@@ -478,20 +479,20 @@ install_apps
 
 # Budgie runs through a session manager: use its session file if present, so the
 # proot-safe copy (made by desktop-prep) can be used
-if [ "$c" = 8 ]; then
+if [ "$NAME" = Budgie ]; then
     BS=$(ls /usr/share/gnome-session/sessions/ 2>/dev/null | grep -i 'budgie.*\.session$' | grep -v -- '-proot\.session$' | head -1)
     # Newer versions have their own copy of gnome-session
     BIN=gnome-session; command -v budgie-session >/dev/null && BIN=budgie-session
     [ -n "$BS" ] && SESSION="env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Budgie:GNOME $BIN --builtin --session=${BS%.session}"
 fi
 # Openbox: start the tint2 taskbar with it
-if [ "$c" = 10 ]; then
+if [ "$NAME" = Openbox ]; then
     grep -qs '^tint2' /etc/xdg/openbox/autostart || echo 'tint2 &' >> /etc/xdg/openbox/autostart
 fi
 
 # LXDE: its password helper needs a login service (logind) that can't run here, and
 # shows "No session for pid" at every start. Replace it with a command that does nothing.
-if [ "$c" = 3 ]; then
+if [ "$NAME" = LXDE ]; then
     dpkg-divert --local --rename --add /usr/bin/lxpolkit >/dev/null && ln -sf /bin/true /usr/bin/lxpolkit
 fi
 
@@ -506,7 +507,7 @@ echo "$NAME"    > "$STATE/de_name"
 
 # Ubuntu look: system-wide GNOME defaults (Yaru theme, dock on the left,
 # app indicators, minimize/maximize buttons). Users can still change them.
-if [ "$c" = 7 ]; then
+if [ "$NAME" = "Ubuntu-style GNOME" ]; then
     mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
     printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
     cat > /etc/dconf/db/local.d/00-ubuntu-look <<'DCONF'

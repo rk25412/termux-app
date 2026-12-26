@@ -116,10 +116,11 @@ We can't test other GPUs without another phone.
 
 ## Phase 3: Debian 13
 
-- [ ] Build the Termux packages for `termux.debian13` (Claude). The last full build took a little over an hour on GitHub.
-- [ ] Write a workflow that builds the slim Debian 13 system on GitHub, instead of from a phone backup (Claude)
+- [x] Build the Termux packages for `termux.debian13` (Claude). The last full build took a little over an hour on GitHub.
+- [x] Write a workflow that builds the slim Debian 13 system on GitHub, instead of from a phone backup (Claude)
 - [x] Write `setup-desktop-debian13.sh` with all 14 desktop choices (Claude). Debian 12 and 13 share it: only Budgie, the GNOME tray icons and Firefox needed changes
 - [x] Fix the error message when Enlightenment starts. The fix is in the shared setup script, so all apps get it (Claude)
+- [x] Fix the "Oh no! Something has gone wrong" screen when Budgie starts, also in the shared setup script (Claude). Tested on Debian 12. Debian 13 has a newer Budgie, so check it there
 - [ ] Add our graphics driver and the automatic GPU choice (Claude)
 - [ ] Build the app and run the [test list](#test-list) (both)
 - [ ] Publish the release (Ravi approves)
@@ -137,6 +138,7 @@ We can't test other GPUs without another phone.
   - Add `plasma-session-x11` for KDE Plasma
   - Offer XFCE with the Ubuntu theme (Yaru) instead of the Ubuntu-style GNOME
 - [ ] Add our graphics driver, built for this version (Claude)
+- [ ] If Budgie stays in the menu, check that its fix works here too (Claude)
 - [ ] Check that the Enlightenment fix works here too: no error message about the "Enlightenment System Service" at the start (Claude)
 - [ ] Build the app and run the [test list](#test-list) (both)
 - [ ] Publish the release (Ravi approves)
@@ -154,6 +156,7 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
   - KDE Plasma (5.27) doesn't need `plasma-session-x11`
 - [ ] Check whether its OpenGL drivers include Zink and VirGL (Claude)
 - [ ] Add our graphics driver, built for this version (Claude)
+- [ ] Check that the Budgie fix works here too: no "Oh no! Something has gone wrong" screen at the start (Claude)
 - [ ] Check that the Enlightenment fix works here too: no error message about the "Enlightenment System Service" at the start (Claude)
 - [ ] Build the app and run the [test list](#test-list) (both)
 - [ ] Publish the release (Ravi approves)
@@ -201,7 +204,7 @@ Repeat for each app:
 - `apt update` and `apt install`
 - X11 desktop for both users: touch, typing, menu, stopping with Ctrl+C
 - VNC, sound and SSH
-- Enlightenment starts without an error message
+- Enlightenment starts without an error message, and Budgie without the "Oh no!" screen
 - XFCE and LXDE in full. Every other desktop in the menu at least opens
 - GPU: the right option is chosen, the picture is correct, and software drawing still works when the GPU is turned off
 
