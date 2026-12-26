@@ -9,11 +9,11 @@ Tick a box when the step is done. The name in brackets is who does it. The finis
 - [x] Phase 0: Decisions
 - [x] Phase 1: Prove that the GPU works, in the current Debian 12 app
 - [x] Phase 2: Make the distro a build setting
-- [ ] Phase 7: Target a newer Android version, to remove the Play Protect warning (**next**, before the rest of Phase 3)
 - [ ] Phase 3: Debian 13
 - [ ] Phase 4: Ubuntu 26.04
 - [ ] Phase 5: Ubuntu 24.04
 - [ ] Phase 6: GPU support for Debian 12, and side-by-side tests
+- [ ] Phase 7: Target a newer Android version, to remove the Play Protect warning (last, after the Ubuntu apps)
 
 ## The apps
 
@@ -123,7 +123,6 @@ We can't test other GPUs without another phone.
 - [x] Fix the "Oh no! Something has gone wrong" screen when Budgie starts, also in the shared setup script (Claude). Tested on Debian 12. Debian 13 has a newer Budgie, so check it there
 - [ ] Add our graphics driver and the automatic GPU choice (Claude)
 - [x] Build the app and install it next to Debian 12. The first start, `apt`, the time zone and the X11 server work (Claude)
-- [ ] Finish Phase 7 first, so the first release has no Play Protect warning (both)
 - [ ] Run the [test list](#test-list) (both)
 - [ ] Publish the release (Ravi approves)
 
@@ -183,7 +182,7 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
 
 ## Phase 7: Target a newer Android version
 
-Do this before the rest of Phase 3 (Ravi's decision). The goal is to install the apps without the Play Protect warning "This app was built for an older version of Android".
+Do this last, when the Ubuntu apps are done (Ravi's decision). Until then, the release notes explain the warning. The goal is to install the apps without the Play Protect warning "This app was built for an older version of Android".
 
 The apps target SDK 28 (Android 9). Checked 2026-12-27:
 
@@ -208,7 +207,7 @@ Steps:
 - [ ] Test `apt`, the X11 desktop, the GPU, VNC, sound and speed on the phone (both)
 - [ ] Check that the Play Protect warning about the old Android version is gone (both). Play Protect can still show other warnings, such as for an unknown developer
 - [ ] Test updating the released Debian 12 app without losing data (both)
-- [ ] **Done when:** both Debian apps target SDK 36 and install without this warning, or we know why it can't work
+- [ ] **Done when:** all apps target SDK 36 and install without this warning, or we know why it can't work
 
 ## Test list
 
