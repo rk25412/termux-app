@@ -128,7 +128,7 @@ We can't test other GPUs without another phone.
   - [x] Desktops of Debian 12 and 13 at the same time. Stopping one doesn't affect the other
   - [ ] Budgie and Enlightenment start without their error messages (Ravi, later)
   - [ ] XFCE on the GPU, with Firefox (Ravi, later)
-  - [ ] Installing an app update keeps the system, users and files
+  - [x] Installing an app update keeps the system, users and files
 - [ ] Publish the release (Ravi approves)
 
 ## Phase 4: Ubuntu 26.04 LTS
