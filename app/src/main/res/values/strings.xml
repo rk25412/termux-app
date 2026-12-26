@@ -54,6 +54,7 @@
     <string name="session_chooser_root">root</string>
     <string name="session_chooser_termux">Termux shell (without Debian)</string>
     <string name="session_chooser_setup">Set up desktop and users</string>
+    <string name="session_chooser_gpu">Add GPU support</string>
     <string name="session_chooser_interface_title">Interface for %1$s</string>
     <string name="session_chooser_cli">Command line</string>
     <string name="session_chooser_x11">Desktop (X11)</string>

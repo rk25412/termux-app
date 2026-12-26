@@ -234,10 +234,10 @@ task downloadBootstraps() {
     }
 }
 
-// Used by DebianInstaller
+// Used by DebianInstaller and SetupScriptUpdater
 task copyDebianRootfs(type: Sync) {
     from(rootProject.file("data")) {
-        include "debian12-rootfs.tar.xz"
+        include "debian12-rootfs.tar.xz", "setup-desktop-debian12.sh"
     }
     into layout.buildDirectory.dir("debianAssets")
 }

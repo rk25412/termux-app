@@ -149,10 +149,11 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
 ## Phase 6: Debian 12 update and side-by-side tests
 
 - [x] Add GPU support to the Debian 12 setup script (Claude). `--gpu` adds it to a desktop that is already installed. Tested with XFCE
-- [ ] Publish the GPU driver with the tag `gpu-driver-debian12-v1`, before a release with the new script (Claude, Ravi approves)
-- [ ] Give the new setup script to people who already have Debian installed: app updates don't replace it (Claude)
-- [ ] Test the full setup with the new script, and the GPU with LXDE, LXQt and MATE (both)
-- [ ] KDE Plasma, Cinnamon, GNOME, Budgie and Enlightenment draw the whole desktop with OpenGL. XFCE's window manager stayed black that way, so these use software drawing for now. Test whether they can use the GPU (both)
+- [x] Publish the GPU driver with the tag `gpu-driver-debian12-v1`, before a release with the new script (Claude, Ravi approves)
+- [x] Give the new setup script to people who already have Debian installed (Claude): app updates replace it once, and the start menu offers "Add GPU support". Tested on the phone, with the download from GitHub
+- [x] Let the setup script install common apps, with a yes/no question for each (Claude). `--apps` adds them to a desktop that is already installed. Firefox, Chromium and VS Code run without their sandbox, which can't work in proot. Tested on the phone: Firefox, Chromium, VS Code and the handy tools. Not tested: LibreOffice, VLC, GIMP and the developer tools
+- [x] Bind an empty PCI device list in the start scripts (Claude). Android blocks the real one, and that stopped the GPU process of Chromium and VS Code. The other distros need this too
+- Only XFCE is tested on the GPU (Ravi's decision). KDE Plasma, Cinnamon, GNOME, Budgie and Enlightenment draw the whole desktop with OpenGL, which stayed black with XFCE's window manager, so they keep using software drawing. LXDE, LXQt and MATE use the GPU, untested
 - [ ] Install all four apps on one phone (both)
 - [ ] Run two desktops at the same time, one with X11 and one with VNC, both with sound (both)
 - [ ] Stop one desktop, and check that the other keeps running (both)

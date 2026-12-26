@@ -7,8 +7,9 @@
 #      start-vnc-<user>.sh for every user created
 #   4. Runs check-desktop.sh to test VNC and X11
 #
-#   setup-desktop-debian12.sh --gpu   only adds the GPU driver to a desktop
-#                                     that is already installed
+# For a desktop that is already installed:
+#   setup-desktop-debian12.sh --apps  only asks which apps to install
+#   setup-desktop-debian12.sh --gpu   only adds the GPU driver
 # ------------------------------------------------------------------
 
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -18,6 +19,16 @@ chmod +x ./start.sh
 
 RFSML=$(grep -m1 -E '^(export RFSML|ROOTFS)=' start.sh | cut -d= -f2- | sed 's/[[:space:]]*#.*//; s/^"//; s/"$//')
 [ -d "$RFSML" ] || { echo "Debian rootfs not found at: $RFSML"; exit 1; }
+
+# Android hides the list of PCI devices. Without the list, the GPU process of Chromium, VS Code
+# and other Electron apps stops, so they get an empty list. Done here for older start scripts.
+for f in start.sh start-cli-*.sh; do
+    if [ -f "$f" ] && ! grep -q '/proc/bus/pci/devices' "$f"; then
+        # Not "sed -i", which shows an SELinux warning on Android
+        sed 's|^\( *\)-b /proc$|&\n\1-b /dev/null:/proc/bus/pci/devices|' "$f" > "$f.new" &&
+            chmod +x "$f.new" && mv "$f.new" "$f"
+    fi
+done
 
 # ==================================================================
 # Shared helpers (Termux side). Needs: RFSML (Debian rootfs path)
@@ -65,6 +76,8 @@ export XDG_SESSION_TYPE=x11
 export NO_AT_BRIDGE=1
 # Firefox: the sandbox for its tabs can't work in proot, and makes every tab crash
 export MOZ_DISABLE_CONTENT_SANDBOX=1
+# The same as --no-sandbox for VS Code and other Electron apps, which don't start without it
+export ELECTRON_DISABLE_SANDBOX=1
 xdg-user-dirs-update >/dev/null 2>&1
 SESSION=$(cat /etc/desktop-session 2>/dev/null)
 [ -n "$SESSION" ] || { echo "/etc/desktop-session is empty"; exit 1; }
@@ -365,6 +378,7 @@ mkdir -p "$STATE_DIR"
 cat > "$STATE_DIR/inner.sh" <<'INNER'
 #!/bin/bash
 STATE=/root/.de-setup
+umask 022          # The app's own umask hides new files from the other users
 export DEBIAN_FRONTEND=noninteractive
 
 ask_yn() {  # ask_yn "question" default(y/n)
@@ -418,9 +432,88 @@ JSON
     echo ">>> GPU driver installed. To change or turn off GPU use: sudo desktop-gpu"
 }
 
-if [ "$1" = gpu ]; then
+APPS=()
+choose_apps() {
+    echo
+    echo "================= Choose your apps ================="
+    ask_yn "Firefox (web browser)?" y && APPS+=(firefox)
+    ask_yn "Chromium (web browser)?" n && APPS+=(chromium)
+    ask_yn "VS Code (code editor, from Microsoft, 240 MB download)?" n && APPS+=(vscode)
+    ask_yn "LibreOffice (documents, spreadsheets, presentations)?" n && APPS+=(libreoffice)
+    ask_yn "VLC (video and music player)?" n && APPS+=(vlc)
+    ask_yn "GIMP (image editor)?" n && APPS+=(gimp)
+    ask_yn "Developer tools (git, C/C++ compiler, Python pip and venv, curl, wget)?" n && APPS+=(devtools)
+    ask_yn "Handy tools (zip files, PDF and image viewer, text editor, htop, emoji)?" y && APPS+=(handy)
+    echo "===================================================="
+}
+
+# The security sandboxes of browsers and VS Code can't work in proot. They would crash or
+# not start, so turn them off, and hide the warnings that would show at every start.
+setup_firefox() {
+    cat > /etc/firefox-esr/no-sandbox.js <<'JS'
+// Written by setup-desktop-debian12.sh
+pref("security.sandbox.content.level", 0);
+pref("general.config.filename", "no-sandbox.cfg");
+pref("general.config.obscure_value", 0);
+pref("general.config.sandbox_enabled", false);
+JS
+    # Firefox has no setting to hide the warning. The first line of this file is always ignored.
+    cat > /usr/lib/firefox-esr/no-sandbox.cfg <<'JS'
+// Written by setup-desktop-debian12.sh
+try {
+  const { SandboxUtils } = ChromeUtils.importESModule("resource://gre/modules/SandboxUtils.sys.mjs");
+  SandboxUtils.maybeWarnAboutDisabledContentSandbox = () => {};
+} catch (e) {
+  // Another version of Firefox: only the warning comes back
+}
+JS
+}
+
+setup_chromium() {
+    echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/no-sandbox
+    mkdir -p /etc/chromium/policies/managed
+    echo '{ "CommandLineFlagSecurityWarningsEnabled": false }' > /etc/chromium/policies/managed/no-sandbox.json
+}
+
+install_vscode() {
+    dpkg -s code >/dev/null 2>&1 && return
+    # The package adds Microsoft's repository, so "apt upgrade" updates it. That needs gpg.
+    apt-get install -y ca-certificates gpg &&
+        /usr/lib/apt/apt-helper download-file \
+            https://update.code.visualstudio.com/latest/linux-deb-arm64/stable "$STATE/code.deb" &&
+        apt-get install -y "$STATE/code.deb"
+    local r=$?
+    rm -f "$STATE/code.deb"
+    return $r
+}
+
+install_apps() {  # Problems with one app don't stop the others
+    local app failed=()
+    for app in "${APPS[@]}"; do
+        echo
+        echo ">>> Installing $app ..."
+        case "$app" in
+            firefox)     apt-get install -y firefox-esr && setup_firefox ;;
+            chromium)    apt-get install -y chromium && setup_chromium ;;
+            vscode)      install_vscode ;;
+            libreoffice) apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 ;;
+            vlc)         apt-get install -y vlc ;;
+            gimp)        apt-get install -y gimp ;;
+            devtools)    apt-get install -y git build-essential python3-pip python3-venv curl wget ;;
+            handy)       apt-get install -y xarchiver zip unzip p7zip-full atril ristretto mousepad htop fonts-noto-color-emoji ;;
+        esac || failed+=("$app")
+    done
+    if [ ${#failed[@]} -gt 0 ]; then
+        echo
+        echo ">>> Could not install: ${failed[*]}"
+        echo ">>> To try again, run in Termux: ./setup-desktop-debian12.sh --apps"
+    fi
+}
+
+if [ "$1" = gpu ] || [ "$1" = apps ]; then
+    [ "$1" = apps ] && choose_apps
     apt-get update || { echo "apt update failed"; exit 1; }
-    install_gpu_driver && touch "$STATE/gpu_ok"
+    if [ "$1" = apps ]; then install_apps; else install_gpu_driver; fi && touch "$STATE/ok"
     exit
 fi
 
@@ -471,6 +564,8 @@ done
 # app shortcuts. Window managers (10-14) use their own menu files, so skip.
 [ "$c" -le 9 ] && PKGS="$PKGS alacarte"
 
+choose_apps
+
 echo
 echo ">>> Installing $NAME ..."
 apt-get update || { echo "apt update failed"; exit 1; }
@@ -482,6 +577,7 @@ apt-get install -y sudo dbus-x11 tigervnc-standalone-server tigervnc-common \
     xfonts-base fonts-dejavu-core libgl1-mesa-dri dbus x11-utils xdg-user-dirs $PKGS || { echo "Install failed"; exit 1; }
 
 install_gpu_driver
+install_apps
 
 # Budgie runs through gnome-session: use its session file if present, so the
 # proot-safe copy (made by desktop-prep) can be used
@@ -592,14 +688,14 @@ echo ">>> Debian side done."
 INNER
 
 # ------------------------------------------------------------------
-# Only add the GPU driver:  setup-desktop-debian12.sh --gpu
+# Only add apps or the GPU driver:  setup-desktop-debian12.sh --apps | --gpu
 # ------------------------------------------------------------------
-if [ "$1" = --gpu ]; then
+if [ "$1" = --gpu ] || [ "$1" = --apps ]; then
     [ -s "$RFSML/etc/desktop-session" ] || { echo "Install a desktop first: ./setup-desktop-debian12.sh"; exit 1; }
-    ./start.sh "bash /root/.de-setup/inner.sh gpu"
-    [ -f "$STATE_DIR/gpu_ok" ]; r=$?
+    ./start.sh "bash /root/.de-setup/inner.sh ${1#--}"
+    [ -f "$STATE_DIR/ok" ]; r=$?
     rm -rf "$STATE_DIR"
-    [ $r = 0 ] && write_helpers && echo "Done. Restart the X11 desktop to use the GPU."
+    [ $r = 0 ] && write_helpers && echo "Done. If a desktop is running, restart it."
     exit $r
 fi
 
@@ -652,6 +748,8 @@ echo "VNC : ./start-vnc-<user>.sh [1280x720] [lan], then connect to 127.0.0.1:59
 echo "      (add 'lan' to connect from a laptop on the same Wi-Fi)"
 echo "GPU : used by X11 if it works. Change it inside Debian with: sudo desktop-gpu"
 echo
-echo "Note about Firefox: its tabs run without their security sandbox, which can't"
-echo "work here. A harmful website could reach your files in Debian, so be careful"
+echo "Security: Firefox, Chromium and VS Code run without their security sandbox, which"
+echo "can't work here. A harmful website could reach your files in Debian, so be careful"
 echo "with sites you don't trust."
+echo
+echo "More apps: ./setup-desktop-debian12.sh --apps"

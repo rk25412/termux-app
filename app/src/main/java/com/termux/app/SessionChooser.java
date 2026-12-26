@@ -35,7 +35,7 @@ public final class SessionChooser {
     }
 
     private static final String ROOT_SCRIPT = "start.sh";
-    private static final String SETUP_SCRIPT = "setup-desktop-debian12.sh";
+    static final String SETUP_SCRIPT = "setup-desktop-debian12.sh";
 
     /** User names as allowed by the setup script. */
     private static final Pattern USER_SCRIPT = Pattern.compile("start-(cli|x11|vnc)-([a-z_][a-z0-9_-]*)\\.sh");
@@ -47,6 +47,12 @@ public final class SessionChooser {
 
     /** Sessions close when their command succeeds, so wait to keep the results readable. */
     private static final String RUN_AND_WAIT_COMMAND = "bash \"$0\"; echo; read -rp 'Press Enter to close. '";
+
+    /** Only adds the GPU driver to a desktop that is already installed. */
+    private static final String ADD_GPU_COMMAND = "bash \"$0\" --gpu; echo; read -rp 'Press Enter to close. '";
+
+    /** The interface of Adreno GPUs, the only ones that the driver supports. */
+    private static final File ADRENO_DEVICE = new File("/dev/kgsl-3d0");
 
     private SessionChooser() {}
 
@@ -75,9 +81,20 @@ public final class SessionChooser {
             labels.add(activity.getString(R.string.session_chooser_setup));
             actions.add(() -> run(listener, RUN_AND_WAIT_COMMAND, SETUP_SCRIPT,
                 activity.getString(R.string.session_chooser_setup)));
+            if (hasX11 && canAddGpuSupport(new File(home, "Debian"), ADRENO_DEVICE)) {
+                labels.add(activity.getString(R.string.session_chooser_gpu));
+                actions.add(() -> run(listener, ADD_GPU_COMMAND, SETUP_SCRIPT,
+                    activity.getString(R.string.session_chooser_gpu)));
+            }
         }
 
         showList(activity, activity.getString(R.string.session_chooser_user_title), labels, actions, listener::onCancelled);
+    }
+
+    /** If there is a desktop without the GPU driver, on a phone that can use it. */
+    static boolean canAddGpuSupport(File debian, File gpuDevice) {
+        return gpuDevice.canWrite() && new File(debian, "etc/desktop-session").isFile() &&
+            !new File(debian, "opt/gpu-driver/bin/gpu-run").exists();
     }
 
     /** Get the interfaces that can be started for every user. */
