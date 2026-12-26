@@ -81,22 +81,12 @@ android {
             storePassword 'xrj45yWGLbsO7W0v'
             keyPassword 'xrj45yWGLbsO7W0v'
         }
-
-        // Set by scripts/build-release.sh. Never store the password in the project.
-        if (System.getenv("DEBIAN12_KEYSTORE_PASSWORD")) {
-            release {
-                storeFile file(System.getenv("DEBIAN12_KEYSTORE"))
-                keyAlias System.getenv("DEBIAN12_KEY_ALIAS")
-                storePassword System.getenv("DEBIAN12_KEYSTORE_PASSWORD")
-                keyPassword System.getenv("DEBIAN12_KEYSTORE_PASSWORD")
-            }
-        }
     }
 
     buildTypes {
         release {
-            // Unsigned if there is no release key
-            signingConfig signingConfigs.findByName("release")
+            // The public key in this repository, so anyone can build an APK that updates the app
+            signingConfig signingConfigs.debug
             minifyEnabled true
             shrinkResources false // Reproducible builds
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

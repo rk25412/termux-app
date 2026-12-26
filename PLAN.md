@@ -88,8 +88,8 @@ The Java code and namespace stay under `com.termux`.
 ## Phase 5: Finish and release
 
 - [x] Ask for the user and interface (command line, X11 or VNC) when a session starts, with an entry to set up the desktop (Claude)
-- [x] Create a private signing key and back it up (Ravi). The project's current key is public, so don't use it for releases.
-- [x] Add `scripts/build-release.sh`, which asks for the key password and builds the signed APK (Claude)
+- [x] Choose the signing key (Ravi): the public key in `app/testkey_untrusted.jks`. Anyone can sign an update with it, so only install APKs from our own releases page.
+- [x] Add `scripts/build-release.sh`, which builds the signed APK (Claude)
 
 Test on the phone (both):
 
