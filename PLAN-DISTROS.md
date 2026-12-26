@@ -13,6 +13,7 @@ Tick a box when the step is done. The name in brackets is who does it. The finis
 - [ ] Phase 4: Ubuntu 26.04
 - [ ] Phase 5: Ubuntu 26.10
 - [ ] Phase 6: GPU support for Debian 12, and side-by-side tests
+- [ ] Phase 7: Test whether the apps can target a newer Android version
 
 ## The apps
 
@@ -126,6 +127,22 @@ If Turnip is unstable on the Adreno 830, use VirGL on this GPU and keep Turnip f
 - [ ] Stop one desktop, and check that the other keeps running (both)
 - [ ] Update the background settings guide and README for all apps (Claude)
 
+## Phase 7: Target a newer Android version (test only)
+
+The apps target SDK 28, because Android stops apps with a newer target from running programs directly from their data folder. This has two downsides: Play Protect warns during installation, and a future Android version may refuse to install the apps. Android 17 on the test phone still accepts SDK 28, but nothing lower.
+
+A possible way around it is to start every program through Android's own loader (`/system/bin/linker64`).
+
+- [ ] Build a separate test app with its own package name and a newer target, so the released apps aren't affected (Claude)
+- [ ] Start `bash` and other Termux programs through the loader (Claude)
+- [ ] Start `proot` and Debian the same way. This is the hardest part, because proot starts every program inside Debian itself (Claude)
+- [ ] Check what else changes with a newer target: storage access, background limits, notifications and the X11 server (Claude)
+- [ ] Test `apt`, the X11 desktop, sound and speed on the phone (both)
+- [ ] Check whether the Play Protect warning is gone (both)
+- [ ] **Done when:** we know whether it works, and have decided whether to move the released apps to it
+
+Do this earlier if a new Android version announces a higher minimum.
+
 ## Test list
 
 Repeat for each app:
@@ -147,6 +164,7 @@ Repeat for each app:
 | New Ubuntu versions change tools that proot depends on | Do 26.04 before 26.10, and test `apt`, `sudo` and the core commands before any desktop |
 | Four setup scripts drift apart | Keep the shared part in one file |
 | Four apps are more work to keep updated | Build everything from the same workflows. Drop 26.10 when its updates end |
+| A future Android version refuses apps that target SDK 28 | Test a newer target in Phase 7 |
 | Larger APKs | Download the graphics driver during the desktop setup instead of bundling it |
 
 ## Known limits
