@@ -103,7 +103,7 @@ Test on the phone (both):
 
 Release:
 
-- [ ] Document the battery and "phantom process" settings (Claude)
+- [x] Document the battery and "phantom process" settings in `docs/background-settings.md` (Claude)
 - [ ] Publish the APK and source on GitHub, as GPLv3 requires (Ravi)
 - [ ] **Done when:** the released APK installs and starts a desktop on a clean phone
 
