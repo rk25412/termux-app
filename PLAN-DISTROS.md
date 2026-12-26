@@ -179,7 +179,7 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
 - [x] Publish 0.119.0 with the tag `debian12-v0.119.0` (Ravi approves)
 - [x] Ask for the screen size when starting VNC, with common sizes and a custom one (Claude). It is in the app itself, so all apps get it
 - [x] Prepare 0.119.1: the Budgie and Enlightenment fixes, and the VNC screen size (Claude). The update kept all data on the phone
-- [ ] Publish 0.119.1 with the tag `debian12-v0.119.1` (Ravi approves)
+- [x] Publish 0.119.1 with the tag `debian12-v0.119.1` (Ravi approves)
 - Only XFCE is tested on the GPU (Ravi's decision). KDE Plasma, Cinnamon, GNOME, Budgie and Enlightenment draw the whole desktop with OpenGL, which stayed black with XFCE's window manager, so they keep using software drawing. LXDE, LXQt and MATE use the GPU, untested
 - [ ] Add VirGL to the app (Claude): build the server into the APK, start it with the X11 desktop on phones where Zink doesn't work, and add `virgl` to `desktop-gpu`. Use software drawing for VS Code there until it is tested
 - [ ] Test VirGL on a phone with another GPU, such as Mali (Ravi, if you can get one)
