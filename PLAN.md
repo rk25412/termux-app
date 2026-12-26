@@ -85,7 +85,7 @@ The Java code and namespace stay under `com.termux`.
 
 ## Phase 5: Finish and release
 
-- [ ] Add "Install desktop" and "Start desktop" buttons (Claude)
+- [x] Ask for the user and interface (command line, X11 or VNC) when a session starts, with an entry to set up the desktop (Claude)
 - [ ] Create a private signing key and back it up (Ravi). The project's current key is public, so don't use it for releases.
 
 Test on the phone (both):

@@ -48,6 +48,15 @@
     <string name="debian_error_continue">Continue without Debian</string>
     <string name="debian_error_low_storage">Not enough free storage. Installing Debian needs %1$d MB, but only %2$d MB are available.</string>
 
+    <string name="session_chooser_user_title">Log in as</string>
+    <string name="session_chooser_root">root</string>
+    <string name="session_chooser_termux">Termux shell (without Debian)</string>
+    <string name="session_chooser_setup">Set up desktop and users</string>
+    <string name="session_chooser_interface_title">Interface for %1$s</string>
+    <string name="session_chooser_cli">Command line</string>
+    <string name="session_chooser_x11">Desktop (X11)</string>
+    <string name="session_chooser_vnc">Desktop (VNC)</string>
+
 
 
     <!-- Terminal Sidebar and Shortcuts -->

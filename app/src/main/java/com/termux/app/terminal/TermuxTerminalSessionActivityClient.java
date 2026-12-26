@@ -20,6 +20,7 @@ import com.termux.R;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
+import com.termux.app.SessionChooser;
 import com.termux.app.TermuxActivity;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
@@ -354,7 +355,35 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
     }
 
+    /** Add a failsafe session, or ask which user and interface to add a session for. */
     public void addNewSession(boolean isFailSafe, String sessionName) {
+        if (isFailSafe) {
+            addNewSession(null, null, true, sessionName);
+            return;
+        }
+
+        SessionChooser.show(mActivity, new SessionChooser.Listener() {
+            @Override
+            public void onTermuxShell() {
+                addNewSession(null, null, false, sessionName);
+            }
+
+            @Override
+            public void onCommand(@NonNull String executable, @NonNull String[] arguments, @NonNull String defaultName) {
+                addNewSession(executable, arguments, false, TextUtils.isEmpty(sessionName) ? defaultName : sessionName);
+            }
+
+            @Override
+            public void onCancelled() {
+                // There is nothing to show without a session.
+                TermuxService service = mActivity.getTermuxService();
+                if (service != null && service.isTermuxSessionsEmpty())
+                    mActivity.finishActivityIfNotFinishing();
+            }
+        });
+    }
+
+    private void addNewSession(@Nullable String executable, @Nullable String[] arguments, boolean isFailSafe, @Nullable String sessionName) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;
 
@@ -371,7 +400,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 workingDirectory = currentSession.getCwd();
             }
 
-            TermuxSession newTermuxSession = service.createTermuxSession(null, null, null, workingDirectory, isFailSafe, sessionName);
+            TermuxSession newTermuxSession = service.createTermuxSession(executable, arguments, null, workingDirectory, isFailSafe, sessionName);
             if (newTermuxSession == null) return;
 
             TerminalSession newTerminalSession = newTermuxSession.getTerminalSession();
