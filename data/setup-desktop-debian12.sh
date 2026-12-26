@@ -158,7 +158,8 @@ command -v termux-x11 >/dev/null || {
     echo "The termux-x11 command is missing. Update the app, or use ./start-vnc-__USER__.sh instead."; exit 1; }
 
 # Sound
-pulseaudio --start --exit-idle-time=-1 \
+# Not left to --start, since the app clears $TMPDIR, where it would look for a running server
+pgrep -x pulseaudio >/dev/null || pulseaudio --start --exit-idle-time=-1 \
   --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
 
 # Restart the X11 server of the app on display :0
@@ -175,7 +176,10 @@ am start --user 0 -n termux.debian12/com.termux.x11.MainActivity >/dev/null 2>&1
 echo "The desktop opens in its own screen. Press Ctrl+C here to stop it."
 
 # Stop the X11 server when the desktop ends (also on Ctrl+C or closing Termux)
-stop_x11() { pkill termux-x11 2>/dev/null; pkill -f "com.termux.x11" 2>/dev/null; }
+stop_x11() {
+    pkill termux-x11 2>/dev/null; pkill -f "com.termux.x11" 2>/dev/null
+    am broadcast --user 0 -a com.termux.x11.ACTION_STOP -p termux.debian12 >/dev/null 2>&1   # Close the screen
+}
 trap stop_x11 EXIT
 trap 'exit 130' INT TERM HUP
 
@@ -196,7 +200,8 @@ for a in "$@"; do
         *x*)       GEOM="$a" ;;
     esac
 done
-pulseaudio --start --exit-idle-time=-1 \
+# Not left to --start, since the app clears $TMPDIR, where it would look for a running server
+pgrep -x pulseaudio >/dev/null || pulseaudio --start --exit-idle-time=-1 \
   --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
 echo "Starting VNC (display :1, port 5901). Press Ctrl+C here to stop."
 if [ "$MODE" = lan ]; then

@@ -80,8 +80,9 @@ The Java code and namespace stay under `com.termux`.
 - [x] Check that the module builds with our Android Gradle Plugin, 8.13.2 (Claude)
 - [x] Merge the `LorieApp` startup code into `TermuxApplication` (Claude)
 - [x] Add a `termux-x11` launcher script that the app installs and updates (Claude)
-- [ ] Make the desktop script open the built-in X11 screen, then repack the tarball (Claude)
-- [ ] **Done when:** `./start-x11-<user>.sh` shows XFCE without the separate Termux:X11 app
+- [x] Make the desktop script open the built-in X11 screen (Claude)
+- [ ] Repack the tarball with the new desktop script and update its SHA-256 in this file (Claude)
+- [x] **Done when:** `./start-x11-<user>.sh` shows XFCE without the separate Termux:X11 app
 
 ## Phase 5: Finish and release
 
