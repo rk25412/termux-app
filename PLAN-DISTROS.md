@@ -9,11 +9,11 @@ Tick a box when the step is done. The name in brackets is who does it. The finis
 - [x] Phase 0: Decisions
 - [x] Phase 1: Prove that the GPU works, in the current Debian 12 app
 - [x] Phase 2: Make the distro a build setting
+- [ ] Phase 7: Target a newer Android version, to remove the Play Protect warning (**next**, before the rest of Phase 3)
 - [ ] Phase 3: Debian 13
 - [ ] Phase 4: Ubuntu 26.04
 - [ ] Phase 5: Ubuntu 24.04
 - [ ] Phase 6: GPU support for Debian 12, and side-by-side tests
-- [ ] Phase 7: Test whether the apps can target a newer Android version
 
 ## The apps
 
@@ -122,7 +122,9 @@ We can't test other GPUs without another phone.
 - [x] Fix the error message when Enlightenment starts. The fix is in the shared setup script, so all apps get it (Claude)
 - [x] Fix the "Oh no! Something has gone wrong" screen when Budgie starts, also in the shared setup script (Claude). Tested on Debian 12. Debian 13 has a newer Budgie, so check it there
 - [ ] Add our graphics driver and the automatic GPU choice (Claude)
-- [ ] Build the app and run the [test list](#test-list) (both)
+- [x] Build the app and install it next to Debian 12. The first start, `apt`, the time zone and the X11 server work (Claude)
+- [ ] Finish Phase 7 first, so the first release has no Play Protect warning (both)
+- [ ] Run the [test list](#test-list) (both)
 - [ ] Publish the release (Ravi approves)
 
 ## Phase 4: Ubuntu 26.04 LTS
@@ -179,21 +181,34 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
 - [ ] Stop one desktop, and check that the other keeps running (both)
 - [ ] Update the background settings guide and README for all apps (Claude)
 
-## Phase 7: Target a newer Android version (test only)
+## Phase 7: Target a newer Android version
 
-The apps target SDK 28, because Android stops apps with a newer target from running programs directly from their data folder. This has two downsides: Play Protect warns during installation, and a future Android version may refuse to install the apps. Android 17 on the test phone still accepts SDK 28, but nothing lower.
+Do this before the rest of Phase 3 (Ravi's decision). The goal is to install the apps without the Play Protect warning "This app was built for an older version of Android".
 
-A possible way around it is to start every program through Android's own loader (`/system/bin/linker64`).
+The apps target SDK 28 (Android 9). Checked 2026-12-27:
 
-- [ ] Build a separate test app with its own package name and a newer target, so the released apps aren't affected (Claude)
-- [ ] Start `bash` and other Termux programs through the loader (Claude)
-- [ ] Start `proot` and Debian the same way. This is the hardest part, because proot starts every program inside Debian itself (Claude)
-- [ ] Check what else changes with a newer target: storage access, background limits, notifications and the X11 server (Claude)
-- [ ] Test `apt`, the X11 desktop, sound and speed on the phone (both)
-- [ ] Check whether the Play Protect warning is gone (both)
-- [ ] **Done when:** we know whether it works, and have decided whether to move the released apps to it
+| Rule | Lowest target on Android 17 (SDK 37) |
+|---|---|
+| Android refuses to install the app | Below 24, so SDK 28 is still accepted |
+| [Play Protect warns](https://developers.google.com/android/play-protect/warning-dev-guidance) | Below 35: more than 2 versions older than the phone |
 
-Do this earlier if a new Android version announces a higher minimum.
+**We aim for SDK 36.** SDK 35 is enough on Android 17, but Android 18 will need 36. The target must go up about once a year to stay free of the warning.
+
+The apps stayed on SDK 28 because Android stops apps with target 29 or newer from running programs directly from their data folder. Every Termux and Debian program is there. Two ways around it:
+
+- Termux programs: start them through Android's own loader (`/system/bin/linker64`). `termux-exec` can do this.
+- Debian programs: proot starts them through its own small loader, which can be packed into the app's library folder, where running programs is allowed.
+
+Steps:
+
+- [ ] Build a separate test app with its own package name and target 36, so the installed apps aren't affected (Claude)
+- [ ] Start `bash` and other Termux programs (Claude)
+- [ ] Start `proot` and Debian. This is the hardest part, and decides whether the rest makes sense (Claude)
+- [ ] Adapt the app to what else changes: access to phone storage, notifications, background limits, reading the phone's IP address for VNC, and drawing behind the system bars (Claude)
+- [ ] Test `apt`, the X11 desktop, the GPU, VNC, sound and speed on the phone (both)
+- [ ] Check that the Play Protect warning about the old Android version is gone (both). Play Protect can still show other warnings, such as for an unknown developer
+- [ ] Test updating the released Debian 12 app without losing data (both)
+- [ ] **Done when:** both Debian apps target SDK 36 and install without this warning, or we know why it can't work
 
 ## Test list
 
