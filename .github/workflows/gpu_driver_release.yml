@@ -1,0 +1,53 @@
+name: GPU driver release
+
+# Publishes a tested GPU driver, which setup-desktop-debian12.sh downloads.
+# It is not built again: this takes the file from an earlier "GPU driver" run, so
+# phones get exactly the driver that was tested. To release a new one, update the
+# run below and GPU_URL and GPU_SHA256 in the setup script, then push the new tag.
+
+on:
+  push:
+    tags:
+      - 'gpu-driver-debian12-v*'
+
+env:
+  TESTED_RUN: 51978389339
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+
+      - name: Get the tested driver
+        uses: actions/download-artifact@v6
+        with:
+          name: gpu-driver-debian12
+          run-id: ${{ env.TESTED_RUN }}
+          github-token: ${{ github.token }}
+          path: out
+
+      - name: Check that it is the driver the setup script expects
+        run: |
+          script=data/setup-desktop-debian12.sh
+          grep -q "^GPU_URL=.*/$GITHUB_REF_NAME/gpu-driver-debian12-arm64.tar.xz$" "$script"
+          sum="$(sed -n 's/^GPU_SHA256=//p' "$script")"
+          echo "$sum  out/gpu-driver-debian12-arm64.tar.xz" | sha256sum -c -
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<NOTES
+          Graphics driver (Mesa) for Adreno GPUs, for the Debian 12 app. You don't need to download it yourself: the desktop setup in the app does it.
+
+          Built from [mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container) with the [scripts in this repository](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/gpu-driver). Mesa is under the MIT license. The license and the exact source commit are inside the file, in \`share/doc\`.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --latest=false \
+            --title "GPU driver for Debian 12 (${GITHUB_REF_NAME##*-})" --notes-file notes.md

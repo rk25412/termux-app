@@ -70,7 +70,7 @@ Uses the Debian 12 app that is already on the phone, so we know what is possible
 - [x] Find the fastest way to show the picture on the X11 screen without errors (Claude): Zink, with the fixed Termux:X11
 - [x] Compare the speed with software drawing, and check that the picture is correct (both). See the results below
 - [x] Test Firefox and one 3D program for 15 minutes each (both). The 3D program was `glmark2`, with all its scenes in a loop
-- [ ] Decide how to make Firefox work: its tabs crash in proot, unless the sandbox for tabs is off (Ravi)
+- [x] Decide how to make Firefox work: its tabs crash in proot, unless the sandbox for tabs is off (Ravi). It is turned off automatically, and the setup script explains the risk
 - [ ] Build VirGL for the app and test it on the same phone (Claude)
 - [ ] **Done when:** we have measured results for options 1, 2 and 3, and know which to ship
 
@@ -148,7 +148,11 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
 
 ## Phase 6: Debian 12 update and side-by-side tests
 
-- [ ] Add GPU support to Debian 12, with a step for people who already have it installed (Claude)
+- [x] Add GPU support to the Debian 12 setup script (Claude). `--gpu` adds it to a desktop that is already installed. Tested with XFCE
+- [ ] Publish the GPU driver with the tag `gpu-driver-debian12-v1`, before a release with the new script (Claude, Ravi approves)
+- [ ] Give the new setup script to people who already have Debian installed: app updates don't replace it (Claude)
+- [ ] Test the full setup with the new script, and the GPU with LXDE, LXQt and MATE (both)
+- [ ] KDE Plasma, Cinnamon, GNOME, Budgie and Enlightenment draw the whole desktop with OpenGL. XFCE's window manager stayed black that way, so these use software drawing for now. Test whether they can use the GPU (both)
 - [ ] Install all four apps on one phone (both)
 - [ ] Run two desktops at the same time, one with X11 and one with VNC, both with sound (both)
 - [ ] Stop one desktop, and check that the other keeps running (both)

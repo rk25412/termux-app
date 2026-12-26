@@ -6,6 +6,9 @@
 #   3. Generates start-cli-<user>.sh, start-x11-<user>.sh and
 #      start-vnc-<user>.sh for every user created
 #   4. Runs check-desktop.sh to test VNC and X11
+#
+#   setup-desktop-debian12.sh --gpu   only adds the GPU driver to a desktop
+#                                     that is already installed
 # ------------------------------------------------------------------
 
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -59,11 +62,27 @@ export PULSE_SERVER=127.0.0.1
 export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
 mkdir -p -m 700 "$XDG_RUNTIME_DIR"
 export XDG_SESSION_TYPE=x11
-export LIBGL_ALWAYS_SOFTWARE=1
 export NO_AT_BRIDGE=1
+# Firefox: the sandbox for its tabs can't work in proot, and makes every tab crash
+export MOZ_DISABLE_CONTENT_SANDBOX=1
 xdg-user-dirs-update >/dev/null 2>&1
 SESSION=$(cat /etc/desktop-session 2>/dev/null)
 [ -n "$SESSION" ] || { echo "/etc/desktop-session is empty"; exit 1; }
+# Use the GPU if it works. VNC (:1) always uses software drawing.
+RUN=(env LIBGL_ALWAYS_SOFTWARE=1)
+if [ "$DISPLAY" = :0 ]; then
+    GPU=$(desktop-gpu detect)
+    case "$SESSION" in *plasma*|*cinnamon*|*gnome*|*budgie*|*enlightenment*)
+        # These draw the whole desktop with OpenGL, which can stay black on the GPU
+        if [ "$GPU" != software ]; then
+            echo "This desktop uses software drawing. To start a program on the GPU:"
+            echo "    /opt/gpu-driver/bin/gpu-run $GPU <program>"
+            GPU=software
+        fi ;;
+    esac
+    [ "$GPU" = software ] || RUN=(/opt/gpu-driver/bin/gpu-run "$GPU")
+    echo "Graphics: $GPU"
+fi
 case "$SESSION" in *gnome-session*)
     # Use the proot-safe GNOME session and hide the same parts from autostart
     SD=/usr/share/gnome-session/sessions
@@ -80,7 +99,49 @@ case "$SESSION" in *gnome-session*)
             > ~/.config/autostart/org.gnome.SettingsDaemon.$c.desktop
     done ;;
 esac
-exec dbus-launch --exit-with-session $SESSION
+exec "${RUN[@]}" dbus-launch --exit-with-session $SESSION
+EOF
+
+    # XFCE's window manager draws the whole desktop with OpenGL. On the GPU it stays
+    # black, so only the window manager keeps using software drawing.
+    cat > "$RFSML/usr/local/bin/xfwm4" <<'EOF'
+#!/bin/sh
+unset LD_LIBRARY_PATH MESA_LOADER_DRIVER_OVERRIDE __GLX_VENDOR_LIBRARY_NAME __EGL_VENDOR_LIBRARY_FILENAMES
+export LIBGL_ALWAYS_SOFTWARE=1
+exec /usr/bin/xfwm4 "$@"
+EOF
+
+    # Chooses how the X11 desktop draws:  desktop-gpu auto|zink|kgsl|software
+    cat > "$RFSML/usr/local/bin/desktop-gpu" <<'EOF'
+#!/bin/bash
+CONF=/etc/desktop-gpu
+RUN=/opt/gpu-driver/bin/gpu-run
+MODE=$(cat $CONF 2>/dev/null)
+case "$MODE" in zink|kgsl|software) ;; *) MODE=auto ;; esac
+
+case "$1" in
+    auto|zink|kgsl|software)
+        echo "$1" 2>/dev/null > $CONF || { echo "Run it with sudo: sudo desktop-gpu $1"; exit 1; }
+        echo "Set to $1. Restart the desktop to use it." ;;
+    detect)  # Prints the mode to use on $DISPLAY
+        { [ -x $RUN ] && [ -w /dev/kgsl-3d0 ]; } || MODE=software
+        if [ "$MODE" = auto ]; then
+            MODE=software
+            for m in zink kgsl; do
+                if timeout 15 $RUN $m glxinfo -B 2>/dev/null | grep -q 'Accelerated: yes'; then
+                    MODE=$m; break
+                fi
+            done
+        fi
+        echo "$MODE" ;;
+    *)
+        echo "Now: $MODE"
+        echo "Usage: sudo desktop-gpu auto|zink|kgsl|software"
+        echo "  auto      the first one that works (default)"
+        echo "  zink      GPU, OpenGL through Vulkan (fastest)"
+        echo "  kgsl      GPU, OpenGL directly"
+        echo "  software  no GPU" ;;
+esac
 EOF
 
     # VNC server + desktop:  vnc-session 1280x720
@@ -112,6 +173,8 @@ desktop-session :1
 EOF
     chmod 755 "$RFSML/usr/local/sbin/desktop-prep" \
               "$RFSML/usr/local/bin/desktop-session" \
+              "$RFSML/usr/local/bin/desktop-gpu" \
+              "$RFSML/usr/local/bin/xfwm4" \
               "$RFSML/usr/local/bin/vnc-session"
 }
 
@@ -314,6 +377,53 @@ ask_yn() {  # ask_yn "question" default(y/n)
     done
 }
 
+# Our driver for Adreno GPUs, which Debian's own driver can't use in an app.
+# Built by .github/workflows/gpu_driver.yml
+GPU_URL=https://github.com/rk25412/termux-app/releases/download/gpu-driver-debian12-v1/gpu-driver-debian12-arm64.tar.xz
+GPU_SHA256=e5bb87aa4ae6c7ac3e65711264e46f7628eeaeb90598ee49c2276adb72a00a39
+
+install_gpu_driver() {  # The desktop works without it, so problems here don't stop the setup
+    echo
+    if [ ! -w /dev/kgsl-3d0 ]; then
+        echo ">>> No Adreno GPU that apps can use. The desktop will use software drawing."
+        return 1
+    fi
+    echo ">>> Installing the GPU driver ..."
+    # mesa-utils: glxinfo, used by desktop-gpu to test the GPU
+    if apt-get install -y ca-certificates xz-utils mesa-utils libgl1-mesa-dri libglx-mesa0 \
+            libegl-mesa0 libgles2 libvulkan1 &&
+        /usr/lib/apt/apt-helper download-file "$GPU_URL" "$STATE/gpu.tar.xz" "SHA256:$GPU_SHA256" &&
+        rm -rf /opt/gpu-driver && tar -C / --no-same-owner -xf "$STATE/gpu.tar.xz"
+    then
+        rm -f "$STATE/gpu.tar.xz"
+    else
+        rm -rf "$STATE/gpu.tar.xz" /opt/gpu-driver
+        echo ">>> The GPU driver could not be installed. The desktop will use software drawing."
+        echo ">>> To try again later, run in Termux: ./setup-desktop-debian12.sh --gpu"
+        return 1
+    fi
+    # Firefox doesn't use this driver for WebGL unless told to
+    if [ ! -e /etc/firefox/policies/policies.json ]; then
+        mkdir -p /etc/firefox/policies
+        cat > /etc/firefox/policies/policies.json <<'JSON'
+{
+  "policies": {
+    "Preferences": {
+      "webgl.force-enabled": { "Value": true, "Status": "default" }
+    }
+  }
+}
+JSON
+    fi
+    echo ">>> GPU driver installed. To change or turn off GPU use: sudo desktop-gpu"
+}
+
+if [ "$1" = gpu ]; then
+    apt-get update || { echo "apt update failed"; exit 1; }
+    install_gpu_driver && touch "$STATE/gpu_ok"
+    exit
+fi
+
 echo
 echo "=========== Choose a desktop environment ==========="
 echo "  1) XFCE        (recommended - light, works best in proot)"
@@ -370,6 +480,8 @@ sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
 apt-get install -y sudo dbus-x11 tigervnc-standalone-server tigervnc-common \
     xfonts-base fonts-dejavu-core libgl1-mesa-dri dbus x11-utils xdg-user-dirs $PKGS || { echo "Install failed"; exit 1; }
+
+install_gpu_driver
 
 # Budgie runs through gnome-session: use its session file if present, so the
 # proot-safe copy (made by desktop-prep) can be used
@@ -480,6 +592,18 @@ echo ">>> Debian side done."
 INNER
 
 # ------------------------------------------------------------------
+# Only add the GPU driver:  setup-desktop-debian12.sh --gpu
+# ------------------------------------------------------------------
+if [ "$1" = --gpu ]; then
+    [ -s "$RFSML/etc/desktop-session" ] || { echo "Install a desktop first: ./setup-desktop-debian12.sh"; exit 1; }
+    ./start.sh "bash /root/.de-setup/inner.sh gpu"
+    [ -f "$STATE_DIR/gpu_ok" ]; r=$?
+    rm -rf "$STATE_DIR"
+    [ $r = 0 ] && write_helpers && echo "Done. Restart the X11 desktop to use the GPU."
+    exit $r
+fi
+
+# ------------------------------------------------------------------
 # 1. Run ./start.sh with the inner script
 # ------------------------------------------------------------------
 echo ">>> Starting Debian via ./start.sh ..."
@@ -526,3 +650,8 @@ echo
 echo "X11 : ./start-x11-<user>.sh"
 echo "VNC : ./start-vnc-<user>.sh [1280x720] [lan], then connect to 127.0.0.1:5901"
 echo "      (add 'lan' to connect from a laptop on the same Wi-Fi)"
+echo "GPU : used by X11 if it works. Change it inside Debian with: sudo desktop-gpu"
+echo
+echo "Note about Firefox: its tabs run without their security sandbox, which can't"
+echo "work here. A harmful website could reach your files in Debian, so be careful"
+echo "with sites you don't trust."

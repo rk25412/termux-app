@@ -24,7 +24,7 @@
 
 Files: `data/debian12-rootfs.tar.xz`, `data/setup-desktop-debian12.sh`
 
-SHA-256 of the tarball: `cad8d89d8d8b16fe4bc778b88f610baffe68b3b43780b73c8d4ce9e384a4a1f8`
+SHA-256 of the tarball: `86a966a14d378c6f81992254ec5b49bedeef965c77b9716cd2077ee9d552b8ee`
 
 ## Phase 0: Setup
 
