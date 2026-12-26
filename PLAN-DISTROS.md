@@ -175,8 +175,11 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
 - [x] Let the setup script install common apps, with a yes/no question for each (Claude). `--apps` adds them to a desktop that is already installed. Firefox, Chromium and VS Code run without their sandbox, which can't work in proot. Every app was installed and opened on the phone
 - [x] Bind an empty PCI device list in the start scripts (Claude). Android blocks the real one, and that stopped the GPU process of Chromium and VS Code. The other distros need this too
 - [x] Run the full setup with XFCE and all apps on a clean copy of the bundled Debian (Claude). No errors, and all final checks passed. VLC needed its plugin folder set, because it looks for it under the Android path. The other distros need this too
-- [x] Prepare 0.119.0 (Claude). The release page now takes its "What's new" part from `docs/whats-new.md`
+- [x] Prepare 0.119.0 (Claude). The release page now takes its "What's new" part from `distros/<app>/whats-new.md`
 - [x] Publish 0.119.0 with the tag `debian12-v0.119.0` (Ravi approves)
+- [x] Ask for the screen size when starting VNC, with common sizes and a custom one (Claude). It is in the app itself, so all apps get it
+- [x] Prepare 0.119.1: the Budgie and Enlightenment fixes, and the VNC screen size (Claude). The update kept all data on the phone
+- [ ] Publish 0.119.1 with the tag `debian12-v0.119.1` (Ravi approves)
 - Only XFCE is tested on the GPU (Ravi's decision). KDE Plasma, Cinnamon, GNOME, Budgie and Enlightenment draw the whole desktop with OpenGL, which stayed black with XFCE's window manager, so they keep using software drawing. LXDE, LXQt and MATE use the GPU, untested
 - [ ] Add VirGL to the app (Claude): build the server into the APK, start it with the X11 desktop on phones where Zink doesn't work, and add `virgl` to `desktop-gpu`. Use software drawing for VS Code there until it is tested
 - [ ] Test VirGL on a phone with another GPU, such as Mali (Ravi, if you can get one)

@@ -59,6 +59,21 @@
     <string name="session_chooser_cli">Command line</string>
     <string name="session_chooser_x11">Desktop (X11)</string>
     <string name="session_chooser_vnc">Desktop (VNC)</string>
+    <string name="session_chooser_vnc_title">Screen size for VNC</string>
+    <!-- The part before the first space is the size. -->
+    <string-array name="session_chooser_vnc_sizes">
+        <item>1280x720 (HD, fastest)</item>
+        <item>1366x768 (small laptop)</item>
+        <item>1600x900 (HD+)</item>
+        <item>1920x1080 (Full HD)</item>
+        <item>1920x1200 (16:10 laptop)</item>
+        <item>2560x1440 (2K)</item>
+        <item>720x1280 (phone, upright)</item>
+    </string-array>
+    <string name="session_chooser_vnc_custom">Custom size…</string>
+    <string name="session_chooser_vnc_custom_title">Custom screen size</string>
+    <string name="session_chooser_vnc_custom_hint">Width x height, like 1280x720</string>
+    <string name="session_chooser_vnc_custom_error">Enter a size like 1280x720. Each number must be from %1$d to %2$d.</string>
 
 
 

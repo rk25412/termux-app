@@ -52,4 +52,14 @@ public class SessionChooserTest {
         Assert.assertFalse("Already installed", SessionChooser.canAddGpuSupport(debian, gpu));
     }
 
+    @Test
+    public void parsesVncSize() {
+        for (String text : new String[]{"1280x720", " 1280 X 720 ", "1280*720", "1280\u00d7720"})
+            Assert.assertEquals("1280x720", SessionChooser.parseVncSize(text));
+        Assert.assertEquals("720x1280", SessionChooser.parseVncSize("720x1280"));
+        for (String text : new String[]{"", "1280", "1280x", "x720", "1280 720", "0x0", "100x720", "9999x720", "12800x720",
+            "1280x720x2", "-1280x720", "1280x720; ls", "axb"})
+            Assert.assertNull(text, SessionChooser.parseVncSize(text));
+    }
+
 }
