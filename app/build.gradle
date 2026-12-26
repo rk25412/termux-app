@@ -222,8 +222,8 @@ task downloadBootstraps() {
     doLast {
         // Release tag and checksum of the bootstrap built by the "Debian12 bootstrap" workflow.
         // The official Termux bootstraps cannot be used, since they only work for "com.termux".
-        def version = ""
-        def checksum = ""
+        def version = "debian12-bootstrap-2026.12.26-r3"
+        def checksum = "68c898a4ed6e571e084655f3ea16b2be6beab094992f36c5d3df38de40d106d1"
         if (!version || !checksum)
             throw new GradleException("The termux.debian12 bootstrap release is not set in app/build.gradle")
         downloadBootstrap("aarch64", checksum, version)

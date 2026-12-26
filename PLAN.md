@@ -8,8 +8,8 @@
 
 - [x] Debian package
 - [x] Phase 0: Setup
-- [ ] Phase 1: Rebuild the Termux packages
-- [ ] Phase 2: Rename the app
+- [x] Phase 1: Rebuild the Termux packages
+- [x] Phase 2: Rename the app
 - [ ] Phase 3: Bundle Debian
 - [ ] Phase 4: Build in Termux:X11
 - [ ] Phase 5: Finish and release
@@ -42,9 +42,9 @@ Runs on GitHub Actions, in the `termux-packages` fork.
 - [x] Trial build of `bash` and `proot` only (Claude)
 - [x] Make `termux-tools` use the new package name (Claude)
 - [x] Prepare the full build: package filter, bootstrap check and release step (Claude)
-- [ ] Build the full bootstrap, adding `proot`, `openssh`, `pulseaudio` and `xkeyboard-config` (Claude)
-- [ ] Publish `bootstrap-aarch64.zip` as a release on the fork, with its SHA-256 (Claude)
-- [ ] **Done when:** no file in the zip contains `/data/data/com.termux/`
+- [x] Build the full bootstrap, adding `proot`, `openssh`, `pulseaudio` and `xkeyboard-config` (Claude)
+- [x] Publish `bootstrap-aarch64.zip` as a release on the fork, with its SHA-256 (Claude)
+- [x] **Done when:** no file in the zip contains `/data/data/com.termux/`
 
 ## Phase 2: Rename the app
 
@@ -56,9 +56,9 @@ The Java code and namespace stay under `com.termux`.
 - [x] Keep Java class names under `com.termux.app` where `TermuxConstants` builds them from the package name (Claude)
 - [x] Update `strings.xml` in `app` and `termux-shared` (Claude)
 - [x] Update `shortcuts.xml` and the preferences XML files (Claude)
-- [ ] Use the new bootstrap and checksum instead of the official download (Claude)
+- [x] Use the new bootstrap and checksum instead of the official download (Claude)
 - [x] Build for arm64 only (Claude)
-- [ ] **Done when:** the app installs next to ZeroTermux, and `bash`, `proot` and `ssh` run
+- [x] **Done when:** the app installs next to ZeroTermux, and `bash`, `proot` and `ssh` run
 
 ## Phase 3: Bundle Debian
 
@@ -70,7 +70,7 @@ The Java code and namespace stay under `com.termux`.
 - [x] Fix the false `sudo-group` failure in the desktop script's self-test (Claude)
 - [ ] Make `pkg install` explain that it isn't supported, since the official repos only have `com.termux` packages (Claude)
 - [x] Repack the tarball and update its SHA-256 in this file (Claude)
-- [ ] **Done when:** a fresh install reaches a Debian shell without downloading anything
+- [x] **Done when:** a fresh install reaches a Debian shell without downloading anything
 
 ## Phase 4: Build in Termux:X11
 
