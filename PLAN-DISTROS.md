@@ -1,0 +1,154 @@
+# Plan: Debian 13, Ubuntu 26.04 and Ubuntu 26.10 apps
+
+Goal: three more apps like Debian 12, built from the same code, that can be installed side by side. Each has its own desktop setup script, and uses the phone's GPU where possible.
+
+Tick a box when the step is done. The name in brackets is who does it. The finished Debian 12 work is in [PLAN.md](PLAN.md).
+
+## Status
+
+- [ ] Phase 0: Decisions
+- [ ] Phase 1: Prove that the GPU works, in the current Debian 12 app
+- [ ] Phase 2: Make the distro a build setting
+- [ ] Phase 3: Debian 13
+- [ ] Phase 4: Ubuntu 26.04
+- [ ] Phase 5: Ubuntu 26.10
+- [ ] Phase 6: GPU support for Debian 12, and side-by-side tests
+
+## The apps
+
+| | Debian 12 (released) | Debian 13 | Ubuntu 26.04 LTS | Ubuntu 26.10 |
+|---|---|---|---|---|
+| Package | `termux.debian12` | `termux.debian13` | `termux.ubuntu2604` | `termux.ubuntu2610` |
+| Setup script | `setup-desktop-debian12.sh` | `setup-desktop-debian13.sh` | `setup-desktop-ubuntu2604.sh` | `setup-desktop-ubuntu2610.sh` |
+| X11 display | `:0` | `:10` | `:20` | `:30` |
+| VNC | `:1`, port 5901 | `:2`, port 5902 | `:3`, port 5903 | `:4`, port 5904 |
+| Sound port | 4713 | 4714 | 4715 | 4716 |
+| Termux SSH port | 8022 | 8023 | 8024 | 8025 |
+| Own graphics driver needed | Yes | Yes | Yes | Yes |
+
+The ports differ because all apps on a phone share them.
+
+## Hardware acceleration
+
+The desktop picks the first option that works on the phone. A setting can force one, or turn the GPU off.
+
+| Option | Phones | How it works |
+|---|---|---|
+| 1. Turnip + Zink | Snapdragon (Adreno) | Programs in Linux use the GPU directly: Vulkan through Turnip, OpenGL through Zink |
+| 2. VirGL | Others, such as Mali | A small server in the app passes OpenGL to Android's own driver. Slower than option 1, and no Vulkan |
+| 3. Software | All | The processor draws everything, as now. Always works |
+
+What we know (checked 2026-12-26):
+
+- The test phone has an Adreno 830, and Android lets apps open its GPU device (`/dev/kgsl-3d0`).
+- The Turnip drivers of Debian 13, Ubuntu 26.04 and Ubuntu 26.10 can't use that device: they are built without Android's GPU interface (KGSL). We must build our own.
+- The Debian 13 version (Mesa 25.0) doesn't know the Adreno 830 at all. Mesa 26.1 and newer do, but people still report problems on this GPU.
+- The OpenGL drivers of all three systems already include Zink and VirGL.
+- The current scripts turn the GPU off with `LIBGL_ALWAYS_SOFTWARE=1`.
+
+Not possible or not planned:
+
+- Video decoding on the GPU. Videos still use the processor.
+- The GPU over VNC, at first. VNC stays on software drawing, unless tests show that it works well.
+
+## Phase 0: Decisions
+
+- [ ] Confirm the two Ubuntu versions (Ravi). This plan uses the two newest releases. **26.10 only gets updates for 9 months, until about July 2027.** 24.04 LTS is the longer-lasting alternative.
+- [ ] Confirm the package names in the table (Ravi). Changing one later means rebuilding all its packages.
+- [ ] Confirm the signing key (Ravi): the same public key as Debian 12, unless you choose another
+
+## Phase 1: Prove that the GPU works
+
+Uses the Debian 12 app that is already on the phone, so we know what is possible before building three apps.
+
+- [ ] Write a GitHub workflow that builds Turnip with KGSL support on arm64 (Claude)
+- [ ] Test Vulkan inside Debian with `vulkaninfo` and `vkcube` (both)
+- [ ] Test OpenGL through Zink with `glmark2` in the built-in X11 screen (both)
+- [ ] Find the fastest way to show the picture on the X11 screen without errors (Claude)
+- [ ] Compare the speed with software drawing, and check that the picture is correct (both)
+- [ ] Test Firefox and one 3D program for 15 minutes each (both)
+- [ ] Build VirGL for the app and test it on the same phone (Claude)
+- [ ] **Done when:** we have measured results for options 1, 2 and 3, and know which to ship
+
+If Turnip is unstable on the Adreno 830, use VirGL on this GPU and keep Turnip for older Adreno models. We can't test other GPUs without another phone.
+
+## Phase 2: Make the distro a build setting
+
+- [ ] Add one settings file per app: package name, app name, distro, display and ports (Claude)
+- [ ] Use it everywhere the name is fixed now: `app/build.gradle`, `TermuxConstants.java`, `strings.xml`, `shortcuts.xml`, `DebianInstaller`, `SessionChooser`, `BundledFiles` and the bundled scripts (Claude)
+- [ ] Give each app its own icon colour, so they are easy to tell apart (Claude)
+- [ ] Split the setup script into a shared part and one part per distro. The build joins them into one complete script for each app (Claude)
+- [ ] Move the Linux systems out of Git and into GitHub releases with a checksum, like the Termux packages. Each change now adds about 19 MB to the Git history (Claude)
+- [ ] Let the `termux-packages` workflow build for any of the package names (Claude)
+- [ ] Let the release workflow build any of the apps from its tag, such as `debian13-v1.0.0` (Claude)
+- [ ] **Done when:** Debian 12 builds from the new settings, and updates the released app without losing data
+
+## Phase 3: Debian 13
+
+- [ ] Build the Termux packages for `termux.debian13` (Claude). The last full build took a little over an hour on GitHub.
+- [ ] Write a workflow that builds the slim Debian 13 system on GitHub, instead of from a phone backup (Claude)
+- [ ] Write `setup-desktop-debian13.sh` with all 14 desktop choices (Claude)
+- [ ] Add our graphics driver and the automatic GPU choice (Claude)
+- [ ] Build the app and run the [test list](#test-list) (both)
+- [ ] Publish the release (Ravi approves)
+
+## Phase 4: Ubuntu 26.04 LTS
+
+- [ ] Build the Termux packages for `termux.ubuntu2604` (Claude)
+- [ ] Build the slim system from Ubuntu's official arm64 base image (Claude)
+- [ ] Replace `sudo-rs` with the classic `sudo`. `sudo-rs` refuses to work in proot (Claude)
+- [ ] Check the new Rust core commands, and switch to the GNU ones if they fail. `ls` is reported to break in proot (Claude)
+- [ ] Install Firefox from Mozilla's own repository. Ubuntu's Firefox and Chromium packages need snap, which can't run here (Claude)
+- [ ] Write `setup-desktop-ubuntu2604.sh` (Claude), with these changes from Debian:
+  - Remove GNOME: since version 50 it no longer runs on X11
+  - Remove Budgie, unless a test shows that its new version still runs on X11
+  - Add `plasma-session-x11` for KDE Plasma
+  - Offer XFCE with the Ubuntu theme (Yaru) instead of the Ubuntu-style GNOME
+- [ ] Add our graphics driver, built for this version (Claude)
+- [ ] Build the app and run the [test list](#test-list) (both)
+- [ ] Publish the release (Ravi approves)
+
+## Phase 5: Ubuntu 26.10
+
+- [ ] Build the Termux packages for `termux.ubuntu2610` (Claude)
+- [ ] Build the slim system, with the same fixes as 26.04 (Claude)
+- [ ] Write `setup-desktop-ubuntu2610.sh`, starting from the 26.04 script (Claude)
+- [ ] Add our graphics driver, built for this version (Claude)
+- [ ] Build the app and run the [test list](#test-list) (both)
+- [ ] Write down how users move on when its updates end (Claude)
+- [ ] Publish the release (Ravi approves)
+
+## Phase 6: Debian 12 update and side-by-side tests
+
+- [ ] Add GPU support to Debian 12, with a step for people who already have it installed (Claude)
+- [ ] Install all four apps on one phone (both)
+- [ ] Run two desktops at the same time, one with X11 and one with VNC, both with sound (both)
+- [ ] Stop one desktop, and check that the other keeps running (both)
+- [ ] Update the background settings guide and README for all apps (Claude)
+
+## Test list
+
+Repeat for each app:
+
+- Clean install, then the full desktop setup with two users, one with passwordless `sudo`
+- App update keeps the system, users and files
+- `apt update` and `apt install`
+- X11 desktop for both users: touch, typing, menu, stopping with Ctrl+C
+- VNC, sound and SSH
+- XFCE and LXDE in full. Every other desktop in the menu at least opens
+- GPU: the right option is chosen, the picture is correct, and software drawing still works when the GPU is turned off
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| Turnip is unstable on the Adreno 830 | Test it first in Phase 1. Fall back to VirGL, then software |
+| VirGL needs ANGLE, a very large package to build | Try it early in Phase 1. If GitHub can't build it, look for a smaller way to use Android's driver |
+| New Ubuntu versions change tools that proot depends on | Do 26.04 before 26.10, and test `apt`, `sudo` and the core commands before any desktop |
+| Four setup scripts drift apart | Keep the shared part in one file |
+| Four apps are more work to keep updated | Build everything from the same workflows. Drop 26.10 when its updates end |
+| Larger APKs | Download the graphics driver during the desktop setup instead of bundling it |
+
+## Known limits
+
+The [limits of Debian 12](PLAN.md#known-limits) apply here too: arm64 only, no Google Play, no `pkg install`, and a Play Protect warning during installation. All apps also share Android's limit of 32 background processes.

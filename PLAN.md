@@ -104,7 +104,7 @@ Test on the phone (both):
 Release:
 
 - [x] Document the battery and "phantom process" settings in `docs/background-settings.md` (Claude)
-- [ ] Publish the APK and source on GitHub, as GPLv3 requires (Ravi)
+- [x] Publish the APK and source on GitHub, as GPLv3 requires: [debian12-v0.118.0](https://github.com/rk25412/termux-app/releases/tag/debian12-v0.118.0)
 - [ ] **Done when:** the released APK installs and starts a desktop on a clean phone
 
 ## Risks
@@ -123,3 +123,7 @@ Release:
 - arm64 phones only.
 - LXDE: starting `lxterminal` from the **Run** window does nothing. Use the menu instead.
 - Google Play Protect may block the install with "Unsafe app blocked", because the app targets SDK 28. Tap **More details > Install anyway**; **Got it** cancels the install. Put this in the release notes.
+
+## Next
+
+Debian 13 and Ubuntu apps, with GPU support: [PLAN-DISTROS.md](PLAN-DISTROS.md)
