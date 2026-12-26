@@ -3,7 +3,8 @@ name: Debian 12 APK
 # Builds the signed APK.
 #   Push to the branch:        saves the APK as an artifact of the run, to try it out.
 #   Push a tag debian12-v*:    also publishes the APK on the Releases page.
-# The tag must match versionName in app/build.gradle, for example debian12-v0.118.0.
+# The tag must match versionName in app/build.gradle, for example debian12-v0.118.0, and
+# docs/whats-new.md must describe that version.
 
 on:
   push:
@@ -33,6 +34,10 @@ jobs:
             echo "::error::The tag is $GITHUB_REF_NAME, but versionName in app/build.gradle needs debian12-v$version"
             exit 1
           fi
+          if ! grep -qxF "## What's new in $version" docs/whats-new.md; then
+            echo "::error::docs/whats-new.md doesn't describe version $version"
+            exit 1
+          fi
 
       - name: Fetch the Termux:X11 source
         run: git submodule update --init --recursive --jobs 8 --depth 1
@@ -60,6 +65,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Get the release notes
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: docs
+
       - name: Get the APK
         uses: actions/download-artifact@v6
         with:
@@ -74,6 +84,8 @@ jobs:
           (cd release && sha256sum -c ./*.sha256)
           cat > notes.md <<NOTES
           Debian 12 with a desktop, in one Android app. For arm64 phones with Android 7 or newer.
+
+          $(cat docs/whats-new.md)
 
           ## Install
           1. Download the \`.apk\` file below and open it.

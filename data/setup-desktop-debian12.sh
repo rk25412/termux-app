@@ -78,6 +78,8 @@ export NO_AT_BRIDGE=1
 export MOZ_DISABLE_CONTENT_SANDBOX=1
 # The same as --no-sandbox for VS Code and other Electron apps, which don't start without it
 export ELECTRON_DISABLE_SANDBOX=1
+# VLC looks for its plugins with the Android path of Debian, finds none and quits
+export VLC_PLUGIN_PATH=/usr/lib/aarch64-linux-gnu/vlc/plugins
 xdg-user-dirs-update >/dev/null 2>&1
 SESSION=$(cat /etc/desktop-session 2>/dev/null)
 [ -n "$SESSION" ] || { echo "/etc/desktop-session is empty"; exit 1; }
@@ -169,7 +171,8 @@ if [ ! -f ~/.vnc/passwd ]; then
 fi
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 LISTEN="-localhost"
-[ "$MODE" = lan ] && LISTEN=""
+# No IPv6, since on mobile data that address can be reachable from the internet
+[ "$MODE" = lan ] && LISTEN="-UseIPv6=0"
 Xvnc :1 -geometry "$GEOMETRY" -depth 24 -rfbauth ~/.vnc/passwd $LISTEN >/tmp/xvnc-$(id -u).log 2>&1 &
 VNCPID=$!
 trap 'kill $VNCPID 2>/dev/null; rm -f /tmp/.X1-lock /tmp/.X11-unix/X1' EXIT INT TERM
@@ -266,14 +269,16 @@ EOF
     cat > "$VNC" <<'EOF'
 #!/data/data/termux.debian12/files/usr/bin/bash
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
-# Usage: ./start-vnc-__USER__.sh [WIDTHxHEIGHT] [lan]
-#   ./start-vnc-__USER__.sh               -> 1280x720, this phone only
-#   ./start-vnc-__USER__.sh 1920x1080 lan -> reachable from your laptop on the same Wi-Fi
-GEOM=1280x720; MODE=local
+# Usage: ./start-vnc-__USER__.sh [WIDTHxHEIGHT] [local]
+#   ./start-vnc-__USER__.sh           -> 1280x720, reachable from your laptop on the same Wi-Fi
+#   ./start-vnc-__USER__.sh 1920x1080 -> the same, with another size
+#   ./start-vnc-__USER__.sh local     -> this phone only
+GEOM=1280x720; MODE=lan
 for a in "$@"; do
     case "$a" in
-        lan|--lan) MODE=lan ;;
-        *x*)       GEOM="$a" ;;
+        local|--local) MODE=local ;;
+        lan|--lan)     MODE=lan ;;
+        *x*)           GEOM="$a" ;;
     esac
 done
 # Not left to --start, since the app clears $TMPDIR, where it would look for a running server
@@ -284,18 +289,21 @@ if [ "$MODE" = lan ]; then
     IPS=$( (ifconfig 2>/dev/null || ip -4 addr 2>/dev/null) \
            | grep -oE 'inet (addr:)?[0-9.]+' | grep -oE '[0-9.]+$' | grep -v '^127\.')
     if [ -n "$IPS" ]; then
-        echo "From your laptop, connect a VNC viewer to:"
+        echo "On this phone, connect a VNC viewer to 127.0.0.1:5901, and on your laptop to:"
         for ip in $IPS; do echo "    $ip:5901"; done
     else
         echo "Couldn't read the phone's IP. Find it in Settings > About phone > Status (Wi-Fi IP),"
         echo "then connect your laptop's VNC viewer to <that IP>:5901"
     fi
     echo "Anyone on this network can reach the VNC login - use a strong VNC password."
+    echo "To allow only this phone: ./start-vnc-__USER__.sh local"
 fi
 ./start-cli-__USER__.sh "vnc-session $GEOM $MODE"
 EOF
 
-    sed -i "s|__USER__|$U|g" "$X11" "$VNC"
+    for f in "$X11" "$VNC"; do
+        sed "s|__USER__|$U|g" "$f" > "$f.new" && mv "$f.new" "$f"
+    done
     chmod +x "$CLI" "$X11" "$VNC"
     GENERATED+=("$CLI" "$X11" "$VNC")
 }
@@ -348,15 +356,21 @@ echo "-- X11 --"
 command -v pulseaudio >/dev/null && pass "pulseaudio installed" || warn "pulseaudio missing (no sound)"
 if command -v termux-x11 >/dev/null; then
     pass "termux-x11 installed"
-    mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
-    rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
-    termux-x11 :9 >/dev/null 2>&1 &
-    XP=$!
-    ./start-cli-$U.sh 'for i in $(seq 20); do xdpyinfo -display :9 >/dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1' >/dev/null 2>&1 \
-        && pass "X11 server starts and Debian can connect" \
-        || fail "X11 test server did not respond on :9"
-    kill $XP 2>/dev/null; pkill -f "com.termux.x11.* :9" 2>/dev/null
-    rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
+    # Only one X11 server can run at a time, so test the running one if there is a desktop
+    N=9; pgrep -f "com.termux.x11 :0" >/dev/null && N=0
+    if [ $N = 9 ]; then
+        mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
+        rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
+        termux-x11 :9 >/dev/null 2>&1 &
+        XP=$!
+    fi
+    ./start-cli-$U.sh 'for i in $(seq 20); do xdpyinfo -display :'$N' >/dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1' >/dev/null 2>&1 \
+        && pass "X11 server runs and Debian can connect" \
+        || fail "X11 server did not respond on :$N"
+    if [ $N = 9 ]; then
+        kill $XP 2>/dev/null; pkill -f "com.termux.x11.* :9" 2>/dev/null
+        rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
+    fi
 else
     warn "termux-x11 is missing (update the app, or use VNC)"
 fi
@@ -744,8 +758,8 @@ echo ">>> Checking VNC and X11 ..."
 ./check-desktop.sh "$FIRST_USER"
 echo
 echo "X11 : ./start-x11-<user>.sh"
-echo "VNC : ./start-vnc-<user>.sh [1280x720] [lan], then connect to 127.0.0.1:5901"
-echo "      (add 'lan' to connect from a laptop on the same Wi-Fi)"
+echo "VNC : ./start-vnc-<user>.sh [1280x720] [local], then connect to the address it shows"
+echo "      (devices on the same Wi-Fi can connect too, unless you add 'local')"
 echo "GPU : used by X11 if it works. Change it inside Debian with: sudo desktop-gpu"
 echo
 echo "Security: Firefox, Chromium and VS Code run without their security sandbox, which"
