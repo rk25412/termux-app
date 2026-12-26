@@ -8,6 +8,8 @@ buildscript {
     }
 }
 
+apply from: "gradle/distro.gradle"
+
 allprojects {
     repositories {
         google()

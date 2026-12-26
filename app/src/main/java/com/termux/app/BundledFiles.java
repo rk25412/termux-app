@@ -4,6 +4,7 @@ import android.content.Context;
 import android.system.ErrnoException;
 import android.system.Os;
 
+import com.termux.BuildConfig;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 
@@ -23,7 +24,7 @@ final class BundledFiles {
 
     private static final String LOG_TAG = "BundledFiles";
 
-    private static final String[] FILES = {"bin/termux-x11", "etc/profile.d/debian12-packages.sh"};
+    private static final String[] FILES = {"bin/termux-x11", "etc/profile.d/" + BuildConfig.DISTRO_ID + "-packages.sh"};
 
     private BundledFiles() {}
 

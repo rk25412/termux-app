@@ -2,13 +2,15 @@ plugins {
     id "com.android.application"
 }
 
+def distro = rootProject.ext.distro // See "gradle/distro.gradle"
+
 ext {
     // The packageVariant defines the bootstrap variant that will be included in the app APK.
     // This must be supported by com.termux.shared.termux.TermuxBootstrap.PackageVariant or app will
     // crash at startup.
     // Bootstrap of a different variant must not be manually installed by the user after app installation
     // by replacing $PREFIX since app code is dependant on the variant used to build the APK.
-    // Only "apt-android-7" is supported, since that is what the termux.debian12 bootstrap is built for.
+    // Only "apt-android-7" is supported, since that is what our bootstraps are built for.
     packageVariant = System.getenv("TERMUX_PACKAGE_VARIANT") ?: "apt-android-7" // Default: "apt-android-7"
 }
 
@@ -42,19 +44,21 @@ android {
     defaultConfig {
         // Must be the same as TermuxConstants.TERMUX_PACKAGE_NAME and the package name that the
         // bootstrap is built for. The Java namespace above stays "com.termux".
-        applicationId "termux.debian12"
+        applicationId distro.values.PACKAGE_NAME
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 120
-        versionName "0.119.0"
+        versionCode distro.setting("versionCode").toInteger()
+        versionName distro.setting("versionName")
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
 
         buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\"" // Used by TermuxApplication class
+        buildConfigField "String", "DISTRO_ID", "\"${distro.id}\""
+        buildConfigField "String", "DISTRO_NAME", "\"${distro.values.DISTRO_NAME}\"" // Also the directory of the rootfs
 
-        manifestPlaceholders.TERMUX_PACKAGE_NAME = "termux.debian12"
-        manifestPlaceholders.TERMUX_APP_NAME = "Debian 12"
+        manifestPlaceholders.TERMUX_PACKAGE_NAME = distro.values.PACKAGE_NAME
+        manifestPlaceholders.TERMUX_APP_NAME = distro.values.APP_NAME
         manifestPlaceholders.TERMUX_API_APP_NAME = "Termux:API"
         manifestPlaceholders.TERMUX_BOOT_APP_NAME = "Termux:Boot"
         manifestPlaceholders.TERMUX_FLOAT_APP_NAME = "Termux:Float"
@@ -122,7 +126,9 @@ android {
     }
 
     sourceSets {
-        main.assets.srcDir layout.buildDirectory.dir("debianAssets")
+        main.assets.srcDir layout.buildDirectory.dir("distroAssets")
+        main.assets.srcDir layout.buildDirectory.dir("templates/assets")
+        main.res.srcDir layout.buildDirectory.dir("templates/res")
     }
 
     androidResources {
@@ -140,9 +146,9 @@ android {
     applicationVariants.all { variant ->
         variant.outputs.all { output ->
             if (variant.buildType.name == "debug") {
-                outputFileName = new File("termux-debian12_" + (apkVersionTag ? apkVersionTag : "debug") + "_arm64-v8a.apk")
+                outputFileName = new File("termux-${distro.id}_" + (apkVersionTag ? apkVersionTag : "debug") + "_arm64-v8a.apk")
             } else if (variant.buildType.name == "release") {
-                outputFileName = new File("termux-debian12_" + (apkVersionTag ? apkVersionTag : "release") + "_arm64-v8a.apk")
+                outputFileName = new File("termux-${distro.id}_" + (apkVersionTag ? apkVersionTag : "release") + "_arm64-v8a.apk")
             }
         }
     }
@@ -171,47 +177,33 @@ def validateVersionName(String versionName) {
         throw new GradleException("The versionName '"  + versionName + "' is not a valid version as per semantic version '2.0.0' spec in the format 'major.minor.patch(-prerelease)(+buildmetadata)'. https://semver.org/spec/v2.0.0.html.")
 }
 
-def downloadBootstrap(String arch, String expectedChecksum, String version) {
-    def digest = java.security.MessageDigest.getInstance("SHA-256")
-
-    def localUrl = "src/main/cpp/bootstrap-" + arch + ".zip"
-    def file = new File(projectDir, localUrl)
+/** Download a file unless it already exists with the right checksum. */
+def downloadFile(String url, File file, String expectedChecksum) {
     if (file.exists()) {
-        def buffer = new byte[8192]
-        def input = new FileInputStream(file)
-        while (true) {
-            def readBytes = input.read(buffer)
-            if (readBytes < 0) break
-            digest.update(buffer, 0, readBytes)
-        }
-        def checksum = new BigInteger(1, digest.digest()).toString(16)
-        while (checksum.length() < 64) { checksum = "0" + checksum }
-        if (checksum == expectedChecksum) {
-            return
-        } else {
-            logger.quiet("Deleting old local file with wrong hash: " + localUrl + ": expected: " + expectedChecksum + ", actual: " + checksum)
-            file.delete()
-        }
-    }
-
-    def remoteUrl = "https://github.com/rk25412/termux-packages/releases/download/" + version + "/bootstrap-" + arch + ".zip"
-    logger.quiet("Downloading " + remoteUrl + " ...")
-
-    file.parentFile.mkdirs()
-    def out = new BufferedOutputStream(new FileOutputStream(file))
-
-    def connection = new URL(remoteUrl).openConnection()
-    connection.setInstanceFollowRedirects(true)
-    def digestStream = new java.security.DigestInputStream(connection.inputStream, digest)
-    out << digestStream
-    out.close()
-
-    def checksum = new BigInteger(1, digest.digest()).toString(16)
-    while (checksum.length() < 64) { checksum = "0" + checksum }
-    if (checksum != expectedChecksum) {
+        def checksum = sha256(file)
+        if (checksum == expectedChecksum) return
+        logger.quiet("Deleting old local file with wrong hash: " + file + ": expected: " + expectedChecksum + ", actual: " + checksum)
         file.delete()
-        throw new GradleException("Wrong checksum for " + remoteUrl + ": expected: " + expectedChecksum + ", actual: " + checksum)
     }
+
+    logger.quiet("Downloading " + url + " ...")
+    file.parentFile.mkdirs()
+    // Renamed when complete, so an interrupted download is not mistaken for the file
+    def temporary = new File(file.path + ".part")
+    new URL(url).openConnection().inputStream.withCloseable { input -> temporary.withOutputStream { it << input } }
+
+    def checksum = sha256(temporary)
+    if (checksum != expectedChecksum) {
+        temporary.delete()
+        throw new GradleException("Wrong checksum for " + url + ": expected: " + expectedChecksum + ", actual: " + checksum)
+    }
+    if (!temporary.renameTo(file)) throw new GradleException("Failed to create " + file)
+}
+
+def sha256(File file) {
+    def digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.eachByte(64 * 1024) { buffer, count -> digest.update(buffer, 0, count) }
+    return digest.digest().encodeHex().toString()
 }
 
 clean {
@@ -222,27 +214,53 @@ clean {
     }
 }
 
+// The bootstrap is built by the "Bootstrap" workflow of our termux-packages repository. The official
+// Termux bootstraps cannot be used, since they only work for "com.termux".
 task downloadBootstraps() {
     doLast {
-        // Release tag and checksum of the bootstrap built by the "Debian12 bootstrap" workflow.
-        // The official Termux bootstraps cannot be used, since they only work for "com.termux".
-        def version = "debian12-bootstrap-2026.12.26-r3"
-        def checksum = "68c898a4ed6e571e084655f3ea16b2be6beab094992f36c5d3df38de40d106d1"
-        if (!version || !checksum)
-            throw new GradleException("The termux.debian12 bootstrap release is not set in app/build.gradle")
-        downloadBootstrap("aarch64", checksum, version)
+        downloadFile("https://github.com/rk25412/termux-packages/releases/download/${distro.setting('bootstrapTag')}/bootstrap-aarch64.zip",
+            file("src/main/cpp/bootstrap-aarch64.zip"), distro.setting("bootstrapSha256"))
+    }
+}
+
+def rootfsFile = rootProject.file("distros/${distro.id}/rootfs.tar.xz")
+
+task downloadRootfs() {
+    doLast {
+        downloadFile(distro.rootfsUrl(), rootfsFile, distro.setting("rootfsSha256"))
     }
 }
 
 // Used by DebianInstaller and SetupScriptUpdater
-task copyDebianRootfs(type: Sync) {
-    from(rootProject.file("data")) {
-        include "debian12-rootfs.tar.xz", "setup-desktop-debian12.sh"
+task copyDistroAssets(type: Sync) {
+    dependsOn downloadRootfs
+    from(rootfsFile)
+    into layout.buildDirectory.dir("distroAssets")
+
+    // Complete scripts, made from the shared templates and the files of the distro
+    def scripts = [
+        "start.sh": rootProject.file("distros/shared/start.sh"),
+        (distro.values.SETUP_SCRIPT): rootProject.file("distros/shared/setup-desktop.sh"),
+    ]
+    inputs.dir(rootProject.file("distros/shared"))
+    inputs.files(fileTree(distro.dir) { include "*.sh" })
+    inputs.properties(distro.values)
+    doLast {
+        scripts.each { name, template -> new File(destinationDir, name).setText(distro.fill(template), "UTF-8") }
     }
-    into layout.buildDirectory.dir("debianAssets")
 }
 
-preBuild.dependsOn(copyDebianRootfs)
+task fillTemplates(type: Sync) {
+    from "src/main/templates"
+    into layout.buildDirectory.dir("templates")
+    inputs.properties distro.values
+    filteringCharset "UTF-8"
+    rename { it.replace("@DISTRO_ID@", distro.id) }
+    eachFile { file -> file.filter(org.apache.tools.ant.filters.ReplaceTokens, tokens: distro.values) }
+    includeEmptyDirs = false
+}
+
+preBuild.dependsOn(copyDistroAssets, fillTemplates)
 
 afterEvaluate {
     android.applicationVariants.all { variant ->

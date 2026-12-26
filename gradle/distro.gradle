@@ -1,0 +1,62 @@
+// Settings of the app that is being built, from distros/<name>/distro.properties:
+//   ./gradlew -Pdistro=debian12 :app:assembleDebug
+// or with the environment variable DISTRO. The default is debian12.
+//
+// Templates can use these settings as @NAME@, see "values" below. Scripts can also include a file
+// of the distro with a line like "#@include apps.sh@".
+
+def id = (findProperty("distro") ?: System.getenv("DISTRO") ?: "debian12").toString()
+def dir = file("distros/$id")
+def propertiesFile = new File(dir, "distro.properties")
+if (!propertiesFile.isFile()) {
+    def names = file("distros").listFiles().findAll { new File(it, "distro.properties").isFile() }*.name.sort()
+    throw new GradleException("There are no settings for the distro \"$id\". Available: ${names.join(', ')}")
+}
+
+def properties = new Properties()
+propertiesFile.withInputStream { properties.load(it) }
+def get = { String key ->
+    def value = properties.getProperty(key)?.trim()
+    if (!value) throw new GradleException("\"$key\" is not set in distros/$id/distro.properties")
+    return value
+}
+
+def releases = "https://github.com/rk25412/termux-app/releases/download"
+def soundPort = get("soundPort")
+def values = [
+    DISTRO_ID        : id,
+    DISTRO_NAME      : get("distroName"),
+    PACKAGE_NAME     : get("packageName"),
+    APP_NAME         : get("appName"),
+    SETUP_SCRIPT     : "setup-desktop-${id}.sh".toString(),
+    X11_DISPLAY      : get("x11Display"),
+    VNC_DISPLAY      : get("vncDisplay"),
+    VNC_PORT         : (5900 + get("vncDisplay").toInteger()).toString(),
+    // 4713 is the default, which needs no option
+    SOUND_SERVER     : soundPort == "4713" ? "127.0.0.1" : "127.0.0.1:$soundPort".toString(),
+    SOUND_PORT_OPTION: soundPort == "4713" ? "" : " port=$soundPort".toString(),
+    ICON_COLOR       : get("iconColor"),
+]
+// Only needed for the APK, so the settings can be tested before these exist
+def optional = { String key -> properties.getProperty(key)?.trim() ?: "" }
+if (optional("gpuDriverTag")) {
+    values.GPU_DRIVER_URL = "$releases/${get('gpuDriverTag')}/gpu-driver-${id}-arm64.tar.xz".toString()
+    values.GPU_DRIVER_SHA256 = get("gpuDriverSha256")
+}
+
+ext.distro = [
+    id    : id,
+    dir   : dir,
+    setting: get,
+    values: values,
+    rootfsUrl: { -> "$releases/${get('rootfsTag')}/rootfs-${id}.tar.xz".toString() },
+    fill  : { File template ->
+        def text = template.getText("UTF-8").replaceAll(/(?m)^#@include ([a-z0-9.-]+)@\n/) { all, name ->
+            new File(dir, name).getText("UTF-8")
+        }
+        return text.replaceAll(/@([A-Z][A-Z0-9_]+)@/) { all, name ->
+            if (!values.containsKey(name)) throw new GradleException("Unknown setting $all in $template")
+            return values[name]
+        }
+    },
+]

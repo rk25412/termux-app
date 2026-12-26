@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <!DOCTYPE resources [
-    <!ENTITY TERMUX_PACKAGE_NAME "termux.debian12">
-    <!ENTITY TERMUX_APP_NAME "Debian 12">
+    <!ENTITY TERMUX_PACKAGE_NAME "@PACKAGE_NAME@">
+    <!ENTITY TERMUX_APP_NAME "@APP_NAME@">
     <!ENTITY TERMUX_API_APP_NAME "Termux:API">
     <!ENTITY TERMUX_BOOT_APP_NAME "Termux:Boot">
     <!ENTITY TERMUX_FLOAT_APP_NAME "Termux:Float">
@@ -42,17 +42,17 @@
 
 
     <!-- Debian Installation -->
-    <string name="debian_installer_body">Installing Debian… %1$d%%</string>
-    <string name="debian_installer_finishing">Finishing Debian installation…</string>
-    <string name="debian_error_title">Unable to install Debian</string>
-    <string name="debian_error_continue">Continue without Debian</string>
-    <string name="debian_error_low_storage">Not enough free storage. Installing Debian needs %1$d MB, but only %2$d MB are available.</string>
+    <string name="debian_installer_body">Installing @DISTRO_NAME@… %1$d%%</string>
+    <string name="debian_installer_finishing">Finishing @DISTRO_NAME@ installation…</string>
+    <string name="debian_error_title">Unable to install @DISTRO_NAME@</string>
+    <string name="debian_error_continue">Continue without @DISTRO_NAME@</string>
+    <string name="debian_error_low_storage">Not enough free storage. Installing @DISTRO_NAME@ needs %1$d MB, but only %2$d MB are available.</string>
 
     <string name="x11_activity_label">&TERMUX_APP_NAME; Desktop</string>
 
     <string name="session_chooser_user_title">Log in as</string>
     <string name="session_chooser_root">root</string>
-    <string name="session_chooser_termux">Termux shell (without Debian)</string>
+    <string name="session_chooser_termux">Termux shell (without @DISTRO_NAME@)</string>
     <string name="session_chooser_setup">Set up desktop and users</string>
     <string name="session_chooser_gpu">Add GPU support</string>
     <string name="session_chooser_interface_title">Interface for %1$s</string>

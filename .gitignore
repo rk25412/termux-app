@@ -37,3 +37,6 @@ local.properties
 .swp
 ehthumbs.db
 Thumbs.db
+
+# Downloaded by the build, see distros/*/distro.properties
+/distros/*/rootfs.tar.xz

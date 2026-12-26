@@ -1,0 +1,135 @@
+name: App APK
+
+# Builds the signed APKs. Each directory in distros/ is an app.
+#   Push to the branch:             builds all apps that have a Linux system, and saves the APKs
+#                                   as artifacts of the run, to try them out.
+#   Push a tag <distro>-v<version>: builds that app, and publishes it on the Releases page.
+# The tag must match versionName in distros/<distro>/distro.properties, for example
+# debian12-v0.119.0, and whats-new.md in the same directory must describe that version.
+
+on:
+  push:
+    branches:
+      - termux-debian12-x11
+    tags:
+      - 'debian[0-9]+-v*'
+      - 'ubuntu[0-9]+-v*'
+    paths-ignore: # Only applies to branches
+      - '**.md'
+
+permissions:
+  contents: read
+
+jobs:
+  choose:
+    runs-on: ubuntu-latest
+    outputs:
+      distros: ${{ steps.choose.outputs.distros }}
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: distros
+
+      - name: Choose the apps to build
+        id: choose
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            distro="${GITHUB_REF_NAME%%-v*}"
+            version="$(sed -n 's/^versionName=//p' "distros/$distro/distro.properties")"
+            if [ "$GITHUB_REF_NAME" != "$distro-v$version" ]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but versionName in distros/$distro/distro.properties needs $distro-v$version"
+              exit 1
+            fi
+            if ! grep -qxF "## What's new in $version" "distros/$distro/whats-new.md"; then
+              echo "::error::distros/$distro/whats-new.md doesn't describe version $version"
+              exit 1
+            fi
+          else
+            # Apps that are still being prepared have no rootfsTag
+            distro="$(grep -l '^rootfsTag=.' distros/*/distro.properties | cut -d/ -f2)"
+          fi
+          echo "distros=$(jq -Rnc '[inputs]' <<< "$distro")" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: choose
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: ${{ fromJSON(needs.choose.outputs.distros) }}
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+
+      - name: Fetch the Termux:X11 source
+        run: git submodule update --init --recursive --jobs 8 --depth 1
+
+      - name: Setup java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Build the signed APK
+        run: scripts/build-release.sh "${{ matrix.distro }}"
+
+      - name: Save the APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.distro }}-apk
+          path: release/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get the settings and release notes
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: distros
+
+      - name: Get the APK
+        uses: actions/download-artifact@v6
+        with:
+          pattern: '*-apk' # Only the app of the tag was built
+          merge-multiple: true
+          path: release
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd release && sha256sum -c ./*.sha256)
+          distro="${GITHUB_REF_NAME%%-v*}"
+          setting() { sed -n "s/^$1=//p" "distros/$distro/distro.properties"; }
+          app="$(setting appName)"
+          linux="$(setting distroName)"
+          cat > notes.md <<NOTES
+          $app with a desktop, in one Android app. For arm64 phones with Android 7 or newer.
+
+          $(cat "distros/$distro/whats-new.md")
+
+          ## Install
+          1. Download the \`.apk\` file below and open it.
+          2. If Google Play Protect shows "Unsafe app blocked", tap **More details**, then **Install anyway**. It appears because the app targets an older Android version, which it needs to run $linux.
+
+          If the app closes in the background, see [the background settings guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/background-settings.md).
+
+          ## Source
+          The app is licensed under GPLv3. To get the source of this version, including Termux:X11:
+
+          \`\`\`
+          git clone --recurse-submodules --branch $GITHUB_REF_NAME https://github.com/$GITHUB_REPOSITORY.git
+          \`\`\`
+
+          The Termux packages are built from [termux-packages](https://github.com/$GITHUB_REPOSITORY_OWNER/termux-packages/tree/$(setting bootstrapTag)).
+          NOTES
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag \
+            --title "$app $(setting versionName)" --notes-file notes.md

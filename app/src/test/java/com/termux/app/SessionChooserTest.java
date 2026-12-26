@@ -17,7 +17,7 @@ public class SessionChooserTest {
     @Rule
     public final TemporaryFolder folder = new TemporaryFolder();
 
-    private static final String[] FILES = {"Debian", "start.sh", "setup-desktop-debian12.sh", "check-desktop.sh",
+    private static final String[] FILES = {"Debian", "start.sh", SessionChooser.SETUP_SCRIPT, "check-desktop.sh",
         "start-cli-user2.sh", "start-vnc-user2.sh", "start-x11-user2.sh", "start-cli-user1.sh", "start-x11-user1.sh",
         "start-cli-a-b_c.sh", "start-cli-.sh", "start-cli-Bad.sh", "start-cli-x;y.sh", "start-cli-user3.sh.bak"};
 

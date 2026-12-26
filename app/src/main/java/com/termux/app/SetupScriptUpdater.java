@@ -19,13 +19,13 @@ import java.security.NoSuchAlgorithmException;
  * {@link DebianInstaller} only copies it there once.
  * <p/>
  * Every version is installed once, so later changes by the user stay. A script that the user changed
- * before is kept as "setup-desktop-debian12.sh.old".
+ * before is kept as "setup-desktop-&lt;distro&gt;.sh.old".
  */
 final class SetupScriptUpdater {
 
     private static final String LOG_TAG = "SetupScriptUpdater";
 
-    /** The script of the versions before this class, 0.118.0 and 0.118.1. */
+    /** The script of the Debian 12 app before this class, in 0.118.0 and 0.118.1. */
     private static final String FIRST_VERSION = "1f0e01170ebc88f13d6dea5494231b28ed836505b74ab300564d11ae9297f589";
 
     private SetupScriptUpdater() {}

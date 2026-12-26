@@ -1,15 +1,15 @@
-#!/data/data/termux.debian12/files/usr/bin/bash
+#!/data/data/@PACKAGE_NAME@/files/usr/bin/bash
 # ------------------------------------------------------------------
-# setup-desktop-debian12.sh  -  run from Termux, in the same folder as start.sh
-#   1. Runs ./start.sh to install a desktop environment inside Debian
+# @SETUP_SCRIPT@  -  run from Termux, in the same folder as start.sh
+#   1. Runs ./start.sh to install a desktop environment inside @DISTRO_NAME@
 #   2. Creates one or more sudo users
 #   3. Generates start-cli-<user>.sh, start-x11-<user>.sh and
 #      start-vnc-<user>.sh for every user created
 #   4. Runs check-desktop.sh to test VNC and X11
 #
 # For a desktop that is already installed:
-#   setup-desktop-debian12.sh --apps  only asks which apps to install
-#   setup-desktop-debian12.sh --gpu   only adds the GPU driver
+#   @SETUP_SCRIPT@ --apps  only asks which apps to install
+#   @SETUP_SCRIPT@ --gpu   only adds the GPU driver
 # ------------------------------------------------------------------
 
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
@@ -18,7 +18,7 @@ cd "$(dirname "$(readlink -f "$0")")" || exit 1
 chmod +x ./start.sh
 
 RFSML=$(grep -m1 -E '^(export RFSML|ROOTFS)=' start.sh | cut -d= -f2- | sed 's/[[:space:]]*#.*//; s/^"//; s/"$//')
-[ -d "$RFSML" ] || { echo "Debian rootfs not found at: $RFSML"; exit 1; }
+[ -d "$RFSML" ] || { echo "@DISTRO_NAME@ rootfs not found at: $RFSML"; exit 1; }
 
 # Android hides the list of PCI devices. Without the list, the GPU process of Chromium, VS Code
 # and other Electron apps stops, so they get an empty list. Done here for older start scripts.
@@ -31,10 +31,10 @@ for f in start.sh start-cli-*.sh; do
 done
 
 # ==================================================================
-# Shared helpers (Termux side). Needs: RFSML (Debian rootfs path)
+# Shared helpers (Termux side). Needs: RFSML (@DISTRO_NAME@ rootfs path)
 # ==================================================================
 
-# Helper programs installed INSIDE Debian
+# Helper programs installed INSIDE @DISTRO_NAME@
 write_helpers() {
     mkdir -p "$RFSML/usr/local/sbin" "$RFSML/usr/local/bin"
 
@@ -65,11 +65,11 @@ done
 exit 0
 EOF
 
-    # Starts the chosen desktop on a display:  desktop-session :0
+    # Starts the chosen desktop on a display:  desktop-session :@X11_DISPLAY@
     cat > "$RFSML/usr/local/bin/desktop-session" <<'EOF'
 #!/bin/bash
-export DISPLAY="${1:-:0}"
-export PULSE_SERVER=127.0.0.1
+export DISPLAY="${1:-:@X11_DISPLAY@}"
+export PULSE_SERVER=@SOUND_SERVER@
 export XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
 mkdir -p -m 700 "$XDG_RUNTIME_DIR"
 export XDG_SESSION_TYPE=x11
@@ -78,14 +78,14 @@ export NO_AT_BRIDGE=1
 export MOZ_DISABLE_CONTENT_SANDBOX=1
 # The same as --no-sandbox for VS Code and other Electron apps, which don't start without it
 export ELECTRON_DISABLE_SANDBOX=1
-# VLC looks for its plugins with the Android path of Debian, finds none and quits
+# VLC looks for its plugins with the Android path of @DISTRO_NAME@, finds none and quits
 export VLC_PLUGIN_PATH=/usr/lib/aarch64-linux-gnu/vlc/plugins
 xdg-user-dirs-update >/dev/null 2>&1
 SESSION=$(cat /etc/desktop-session 2>/dev/null)
 [ -n "$SESSION" ] || { echo "/etc/desktop-session is empty"; exit 1; }
-# Use the GPU if it works. VNC (:1) always uses software drawing.
+# Use the GPU if it works. VNC (:@VNC_DISPLAY@) always uses software drawing.
 RUN=(env LIBGL_ALWAYS_SOFTWARE=1)
-if [ "$DISPLAY" = :0 ]; then
+if [ "$DISPLAY" = :@X11_DISPLAY@ ]; then
     GPU=$(desktop-gpu detect)
     case "$SESSION" in *plasma*|*cinnamon*|*gnome*|*budgie*|*enlightenment*)
         # These draw the whole desktop with OpenGL, which can stay black on the GPU
@@ -169,23 +169,23 @@ if [ ! -f ~/.vnc/passwd ]; then
     echo "Set a VNC password (6-8 chars):"
     vncpasswd ~/.vnc/passwd || exit 1
 fi
-rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+rm -f /tmp/.X@VNC_DISPLAY@-lock /tmp/.X11-unix/X@VNC_DISPLAY@
 LISTEN="-localhost"
 # No IPv6, since on mobile data that address can be reachable from the internet
 [ "$MODE" = lan ] && LISTEN="-UseIPv6=0"
-Xvnc :1 -geometry "$GEOMETRY" -depth 24 -rfbauth ~/.vnc/passwd $LISTEN >/tmp/xvnc-$(id -u).log 2>&1 &
+Xvnc :@VNC_DISPLAY@ -geometry "$GEOMETRY" -depth 24 -rfbauth ~/.vnc/passwd $LISTEN >/tmp/xvnc-$(id -u).log 2>&1 &
 VNCPID=$!
-trap 'kill $VNCPID 2>/dev/null; rm -f /tmp/.X1-lock /tmp/.X11-unix/X1' EXIT INT TERM
-for i in $(seq 20); do xdpyinfo -display :1 >/dev/null 2>&1 && break; sleep 0.5; done
-if ! xdpyinfo -display :1 >/dev/null 2>&1; then
+trap 'kill $VNCPID 2>/dev/null; rm -f /tmp/.X@VNC_DISPLAY@-lock /tmp/.X11-unix/X@VNC_DISPLAY@' EXIT INT TERM
+for i in $(seq 20); do xdpyinfo -display :@VNC_DISPLAY@ >/dev/null 2>&1 && break; sleep 0.5; done
+if ! xdpyinfo -display :@VNC_DISPLAY@ >/dev/null 2>&1; then
     echo "Xvnc failed to start. Log:"; cat /tmp/xvnc-$(id -u).log; exit 1
 fi
 if [ "$MODE" = lan ]; then
-    echo "VNC ready on port 5901 - reachable from other devices on your network."
+    echo "VNC ready on port @VNC_PORT@ - reachable from other devices on your network."
 else
-    echo "VNC ready on 127.0.0.1:5901 - connect your VNC viewer now."
+    echo "VNC ready on 127.0.0.1:@VNC_PORT@ - connect your VNC viewer now."
 fi
-desktop-session :1
+desktop-session :@VNC_DISPLAY@
 EOF
     chmod 755 "$RFSML/usr/local/sbin/desktop-prep" \
               "$RFSML/usr/local/bin/desktop-session" \
@@ -206,7 +206,7 @@ gen_user_scripts() {
         cat >> "$CLI" <<EOF
 # Prepare as root, then log in as $U (or run a command as $U)
 if [ -z "\$*" ]; then
-    echo "Welcome to Debian ($U)"
+    echo "Welcome to @DISTRO_NAME@ ($U)"
     "\${cmd[@]}" -c '/usr/local/sbin/desktop-prep; exec su - $U'
 else
     "\${cmd[@]}" -c '/usr/local/sbin/desktop-prep; exec su - $U -c "\$0"' "\$*"
@@ -215,7 +215,7 @@ EOF
     else                                          # Debian 13 style start.sh
         grep -v '^test -z "\$\*"' start.sh \
           | sed -e "s|^export THOME=.*|export THOME=/home/$U|" \
-                -e "s|^export MayB=.*|export MayB='-b /sdcard:/home/$U/sdcard -b /data/data/termux.debian12/files:/home/$U/termux'|" \
+                -e "s|^export MayB=.*|export MayB='-b /sdcard:/home/$U/sdcard -b /data/data/@PACKAGE_NAME@/files:/home/$U/termux'|" \
                 -e "s|Hi Debian13|Hi Debian13 ($U)|" > "$CLI"
         cat >> "$CLI" <<EOF
 # Prepare as root, then log in as $U (or run a command as $U)
@@ -230,7 +230,7 @@ EOF
 
     # ---------- start-x11-<user>.sh ----------
     cat > "$X11" <<'EOF'
-#!/data/data/termux.debian12/files/usr/bin/bash
+#!/data/data/@PACKAGE_NAME@/files/usr/bin/bash
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
 command -v termux-x11 >/dev/null || {
@@ -239,35 +239,35 @@ command -v termux-x11 >/dev/null || {
 # Sound
 # Not left to --start, since the app clears $TMPDIR, where it would look for a running server
 pgrep -x pulseaudio >/dev/null || pulseaudio --start --exit-idle-time=-1 \
-  --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
+  --load="module-native-protocol-tcp@SOUND_PORT_OPTION@ auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
 
-# Restart the X11 server of the app on display :0
+# Restart the X11 server of the app on display :@X11_DISPLAY@
 pkill -f "com.termux.x11" 2>/dev/null; sleep 1
 mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
-rm -f "$TMPDIR/.X11-unix/X0" "$TMPDIR/.X0-lock"
+rm -f "$TMPDIR/.X11-unix/X@X11_DISPLAY@" "$TMPDIR/.X@X11_DISPLAY@-lock"
 export XDG_RUNTIME_DIR="$TMPDIR"
-termux-x11 :0 >"$TMPDIR/termux-x11.log" 2>&1 &
-for i in $(seq 20); do [ -S "$TMPDIR/.X11-unix/X0" ] && break; sleep 0.5; done
-if [ ! -S "$TMPDIR/.X11-unix/X0" ]; then
+termux-x11 :@X11_DISPLAY@ >"$TMPDIR/termux-x11.log" 2>&1 &
+for i in $(seq 20); do [ -S "$TMPDIR/.X11-unix/X@X11_DISPLAY@" ] && break; sleep 0.5; done
+if [ ! -S "$TMPDIR/.X11-unix/X@X11_DISPLAY@" ]; then
     echo "The X11 server did not start. Log:"; cat "$TMPDIR/termux-x11.log"; exit 1
 fi
-am start --user 0 -n termux.debian12/com.termux.x11.MainActivity >/dev/null 2>&1
+am start --user 0 -n @PACKAGE_NAME@/com.termux.x11.MainActivity >/dev/null 2>&1
 echo "The desktop opens in its own screen. Press Ctrl+C here to stop it."
 
 # Stop the X11 server when the desktop ends (also on Ctrl+C or closing Termux)
 stop_x11() {
     pkill termux-x11 2>/dev/null; pkill -f "com.termux.x11" 2>/dev/null
-    am broadcast --user 0 -a com.termux.x11.ACTION_STOP -p termux.debian12 >/dev/null 2>&1   # Close the screen
+    am broadcast --user 0 -a com.termux.x11.ACTION_STOP -p @PACKAGE_NAME@ >/dev/null 2>&1   # Close the screen
 }
 trap stop_x11 EXIT
 trap 'exit 130' INT TERM HUP
 
-./start-cli-__USER__.sh 'desktop-session :0'
+./start-cli-__USER__.sh 'desktop-session :@X11_DISPLAY@'
 EOF
 
     # ---------- start-vnc-<user>.sh ----------
     cat > "$VNC" <<'EOF'
-#!/data/data/termux.debian12/files/usr/bin/bash
+#!/data/data/@PACKAGE_NAME@/files/usr/bin/bash
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 # Usage: ./start-vnc-__USER__.sh [WIDTHxHEIGHT] [local]
 #   ./start-vnc-__USER__.sh           -> 1280x720, reachable from your laptop on the same Wi-Fi
@@ -283,17 +283,17 @@ for a in "$@"; do
 done
 # Not left to --start, since the app clears $TMPDIR, where it would look for a running server
 pgrep -x pulseaudio >/dev/null || pulseaudio --start --exit-idle-time=-1 \
-  --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
-echo "Starting VNC (display :1, port 5901). Press Ctrl+C here to stop."
+  --load="module-native-protocol-tcp@SOUND_PORT_OPTION@ auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
+echo "Starting VNC (display :@VNC_DISPLAY@, port @VNC_PORT@). Press Ctrl+C here to stop."
 if [ "$MODE" = lan ]; then
     IPS=$( (ifconfig 2>/dev/null || ip -4 addr 2>/dev/null) \
            | grep -oE 'inet (addr:)?[0-9.]+' | grep -oE '[0-9.]+$' | grep -v '^127\.')
     if [ -n "$IPS" ]; then
-        echo "On this phone, connect a VNC viewer to 127.0.0.1:5901, and on your laptop to:"
-        for ip in $IPS; do echo "    $ip:5901"; done
+        echo "On this phone, connect a VNC viewer to 127.0.0.1:@VNC_PORT@, and on your laptop to:"
+        for ip in $IPS; do echo "    $ip:@VNC_PORT@"; done
     else
         echo "Couldn't read the phone's IP. Find it in Settings > About phone > Status (Wi-Fi IP),"
-        echo "then connect your laptop's VNC viewer to <that IP>:5901"
+        echo "then connect your laptop's VNC viewer to <that IP>:@VNC_PORT@"
     fi
     echo "Anyone on this network can reach the VNC login - use a strong VNC password."
     echo "To allow only this phone: ./start-vnc-__USER__.sh local"
@@ -311,7 +311,7 @@ EOF
 # Writes check-desktop.sh (VNC + X11 self-test)
 write_check_script() {
     cat > check-desktop.sh <<'CHECK'
-#!/data/data/termux.debian12/files/usr/bin/bash
+#!/data/data/@PACKAGE_NAME@/files/usr/bin/bash
 # check-desktop.sh [user] - tests the VNC and X11 setup
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 U=${1:-$(ls start-cli-*.sh 2>/dev/null | head -1 | sed 's/^start-cli-//; s/\.sh$//')}
@@ -322,7 +322,7 @@ fail() { echo "  [FAIL] $*"; FAILS=$((FAILS+1)); }
 warn() { echo "  [WARN] $*"; }
 
 echo "========== Desktop check for user: $U =========="
-echo "-- Debian --"
+echo "-- @DISTRO_NAME@ --"
 CHK=$(cat <<'EOF'
 for b in Xvnc vncpasswd xdpyinfo dbus-launch desktop-session vnc-session; do
     command -v $b >/dev/null && echo "OK $b" || echo "MISSING $b"; done
@@ -357,7 +357,7 @@ command -v pulseaudio >/dev/null && pass "pulseaudio installed" || warn "pulseau
 if command -v termux-x11 >/dev/null; then
     pass "termux-x11 installed"
     # Only one X11 server can run at a time, so test the running one if there is a desktop
-    N=9; pgrep -f "com.termux.x11 :0" >/dev/null && N=0
+    N=9; pgrep -f "com.termux.x11 :@X11_DISPLAY@" >/dev/null && N=@X11_DISPLAY@
     if [ $N = 9 ]; then
         mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
         rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
@@ -365,7 +365,7 @@ if command -v termux-x11 >/dev/null; then
         XP=$!
     fi
     ./start-cli-$U.sh 'for i in $(seq 20); do xdpyinfo -display :'$N' >/dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1' >/dev/null 2>&1 \
-        && pass "X11 server runs and Debian can connect" \
+        && pass "X11 server runs and @DISTRO_NAME@ can connect" \
         || fail "X11 server did not respond on :$N"
     if [ $N = 9 ]; then
         kill $XP 2>/dev/null; pkill -f "com.termux.x11.* :9" 2>/dev/null
@@ -387,7 +387,7 @@ rm -rf "$STATE_DIR"
 mkdir -p "$STATE_DIR"
 
 # ------------------------------------------------------------------
-# Inner script: runs INSIDE Debian (as root) via ./start.sh
+# Inner script: runs INSIDE @DISTRO_NAME@ (as root) via ./start.sh
 # ------------------------------------------------------------------
 cat > "$STATE_DIR/inner.sh" <<'INNER'
 #!/bin/bash
@@ -405,10 +405,10 @@ ask_yn() {  # ask_yn "question" default(y/n)
     done
 }
 
-# Our driver for Adreno GPUs, which Debian's own driver can't use in an app.
+# Our driver for Adreno GPUs, which @DISTRO_NAME@'s own driver can't use in an app.
 # Built by .github/workflows/gpu_driver.yml
-GPU_URL=https://github.com/rk25412/termux-app/releases/download/gpu-driver-debian12-v1/gpu-driver-debian12-arm64.tar.xz
-GPU_SHA256=e5bb87aa4ae6c7ac3e65711264e46f7628eeaeb90598ee49c2276adb72a00a39
+GPU_URL=@GPU_DRIVER_URL@
+GPU_SHA256=@GPU_DRIVER_SHA256@
 
 install_gpu_driver() {  # The desktop works without it, so problems here don't stop the setup
     echo
@@ -427,7 +427,7 @@ install_gpu_driver() {  # The desktop works without it, so problems here don't s
     else
         rm -rf "$STATE/gpu.tar.xz" /opt/gpu-driver
         echo ">>> The GPU driver could not be installed. The desktop will use software drawing."
-        echo ">>> To try again later, run in Termux: ./setup-desktop-debian12.sh --gpu"
+        echo ">>> To try again later, run in Termux: ./@SETUP_SCRIPT@ --gpu"
         return 1
     fi
     # Firefox doesn't use this driver for WebGL unless told to
@@ -446,83 +446,7 @@ JSON
     echo ">>> GPU driver installed. To change or turn off GPU use: sudo desktop-gpu"
 }
 
-APPS=()
-choose_apps() {
-    echo
-    echo "================= Choose your apps ================="
-    ask_yn "Firefox (web browser)?" y && APPS+=(firefox)
-    ask_yn "Chromium (web browser)?" n && APPS+=(chromium)
-    ask_yn "VS Code (code editor, from Microsoft, 240 MB download)?" n && APPS+=(vscode)
-    ask_yn "LibreOffice (documents, spreadsheets, presentations)?" n && APPS+=(libreoffice)
-    ask_yn "VLC (video and music player)?" n && APPS+=(vlc)
-    ask_yn "GIMP (image editor)?" n && APPS+=(gimp)
-    ask_yn "Developer tools (git, C/C++ compiler, Python pip and venv, curl, wget)?" n && APPS+=(devtools)
-    ask_yn "Handy tools (zip files, PDF and image viewer, text editor, htop, emoji)?" y && APPS+=(handy)
-    echo "===================================================="
-}
-
-# The security sandboxes of browsers and VS Code can't work in proot. They would crash or
-# not start, so turn them off, and hide the warnings that would show at every start.
-setup_firefox() {
-    cat > /etc/firefox-esr/no-sandbox.js <<'JS'
-// Written by setup-desktop-debian12.sh
-pref("security.sandbox.content.level", 0);
-pref("general.config.filename", "no-sandbox.cfg");
-pref("general.config.obscure_value", 0);
-pref("general.config.sandbox_enabled", false);
-JS
-    # Firefox has no setting to hide the warning. The first line of this file is always ignored.
-    cat > /usr/lib/firefox-esr/no-sandbox.cfg <<'JS'
-// Written by setup-desktop-debian12.sh
-try {
-  const { SandboxUtils } = ChromeUtils.importESModule("resource://gre/modules/SandboxUtils.sys.mjs");
-  SandboxUtils.maybeWarnAboutDisabledContentSandbox = () => {};
-} catch (e) {
-  // Another version of Firefox: only the warning comes back
-}
-JS
-}
-
-setup_chromium() {
-    echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/no-sandbox
-    mkdir -p /etc/chromium/policies/managed
-    echo '{ "CommandLineFlagSecurityWarningsEnabled": false }' > /etc/chromium/policies/managed/no-sandbox.json
-}
-
-install_vscode() {
-    dpkg -s code >/dev/null 2>&1 && return
-    # The package adds Microsoft's repository, so "apt upgrade" updates it. That needs gpg.
-    apt-get install -y ca-certificates gpg &&
-        /usr/lib/apt/apt-helper download-file \
-            https://update.code.visualstudio.com/latest/linux-deb-arm64/stable "$STATE/code.deb" &&
-        apt-get install -y "$STATE/code.deb"
-    local r=$?
-    rm -f "$STATE/code.deb"
-    return $r
-}
-
-install_apps() {  # Problems with one app don't stop the others
-    local app failed=()
-    for app in "${APPS[@]}"; do
-        echo
-        echo ">>> Installing $app ..."
-        case "$app" in
-            firefox)     apt-get install -y firefox-esr && setup_firefox ;;
-            chromium)    apt-get install -y chromium && setup_chromium ;;
-            vscode)      install_vscode ;;
-            libreoffice) apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 ;;
-            vlc)         apt-get install -y vlc ;;
-            gimp)        apt-get install -y gimp ;;
-            devtools)    apt-get install -y git build-essential python3-pip python3-venv curl wget ;;
-            handy)       apt-get install -y xarchiver zip unzip p7zip-full atril ristretto mousepad htop fonts-noto-color-emoji ;;
-        esac || failed+=("$app")
-    done
-    if [ ${#failed[@]} -gt 0 ]; then
-        echo
-        echo ">>> Could not install: ${failed[*]}"
-        echo ">>> To try again, run in Termux: ./setup-desktop-debian12.sh --apps"
-    fi
-}
+#@include apps.sh@
 
 if [ "$1" = gpu ] || [ "$1" = apps ]; then
     [ "$1" = apps ] && choose_apps
@@ -531,48 +455,7 @@ if [ "$1" = gpu ] || [ "$1" = apps ]; then
     exit
 fi
 
-echo
-echo "=========== Choose a desktop environment ==========="
-echo "  1) XFCE        (recommended - light, works best in proot)"
-echo "  2) LXQt        (very light, Qt based)"
-echo "  3) LXDE        (lightest)"
-echo "  4) MATE        (classic GNOME 2 style)"
-echo "  5) KDE Plasma  (heavy, slowest to install/run)"
-echo "  6) Cinnamon    (Linux Mint style, heavy, software-rendered)"
-echo "  7) Ubuntu-style GNOME  (GNOME + Yaru theme + left dock,"
-echo "                          heaviest, experimental in proot)"
-echo "  8) Budgie      (modern and simple, GNOME based, heavy)"
-echo "  9) Enlightenment (very light, unique look)"
-echo "  -------- Lightweight window managers --------"
-echo " 10) Openbox     (right-click menu + tint2 taskbar)"
-echo " 11) IceWM       (classic Windows style, start menu)"
-echo " 12) Fluxbox     (minimal, right-click menu)"
-echo " 13) i3          (tiling, keyboard driven)"
-echo " 14) Window Maker (retro NeXTSTEP style)"
-echo "===================================================="
-while true; do
-    read -rp "Enter choice [1-14]: " c
-    case "$c" in
-        1) NAME="XFCE";       PKGS="xfce4 xfce4-goodies xfce4-terminal"; SESSION="startxfce4" ;;
-        2) NAME="LXQt";       PKGS="lxqt-core qterminal";                SESSION="startlxqt" ;;
-        3) NAME="LXDE";       PKGS="lxde-core lxterminal";               SESSION="startlxde" ;;
-        4) NAME="MATE";       PKGS="mate-desktop-environment-core mate-terminal"; SESSION="mate-session" ;;
-        5) NAME="KDE Plasma"; PKGS="kde-plasma-desktop konsole";         SESSION="startplasma-x11" ;;
-        6) NAME="Cinnamon";   PKGS="cinnamon-core gnome-terminal";       SESSION="cinnamon-session" ;;
-        7) NAME="Ubuntu-style GNOME"
-           PKGS="gnome-core gnome-tweaks gnome-shell-extension-dashtodock gnome-shell-extension-appindicator yaru-theme-gtk yaru-theme-icon yaru-theme-gnome-shell yaru-theme-sound"
-           SESSION="env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=GNOME gnome-session --builtin" ;;
-        8) NAME="Budgie";     PKGS="budgie-desktop gnome-terminal";      SESSION="budgie-desktop" ;;
-        9) NAME="Enlightenment"; PKGS="enlightenment terminology";       SESSION="enlightenment_start" ;;
-        10) NAME="Openbox";   PKGS="openbox obconf tint2 menu lxterminal pcmanfm"; SESSION="openbox-session" ;;
-        11) NAME="IceWM";     PKGS="icewm lxterminal pcmanfm";           SESSION="icewm-session" ;;
-        12) NAME="Fluxbox";   PKGS="fluxbox menu lxterminal pcmanfm";    SESSION="startfluxbox" ;;
-        13) NAME="i3";        PKGS="i3 lxterminal";                      SESSION="i3" ;;
-        14) NAME="Window Maker"; PKGS="wmaker menu lxterminal";          SESSION="wmaker" ;;
-        *) echo "Invalid choice"; continue ;;
-    esac
-    break
-done
+#@include desktops.sh@
 
 # Alacarte (menu editor) for the full desktops, whose menus read standard
 # app shortcuts. Window managers (10-14) use their own menu files, so skip.
@@ -698,14 +581,14 @@ if ask_yn "Do you want to create a user?" y; then
         create_user
     done
 fi
-echo ">>> Debian side done."
+echo ">>> @DISTRO_NAME@ side done."
 INNER
 
 # ------------------------------------------------------------------
-# Only add apps or the GPU driver:  setup-desktop-debian12.sh --apps | --gpu
+# Only add apps or the GPU driver:  @SETUP_SCRIPT@ --apps | --gpu
 # ------------------------------------------------------------------
 if [ "$1" = --gpu ] || [ "$1" = --apps ]; then
-    [ -s "$RFSML/etc/desktop-session" ] || { echo "Install a desktop first: ./setup-desktop-debian12.sh"; exit 1; }
+    [ -s "$RFSML/etc/desktop-session" ] || { echo "Install a desktop first: ./@SETUP_SCRIPT@"; exit 1; }
     ./start.sh "bash /root/.de-setup/inner.sh ${1#--}"
     [ -f "$STATE_DIR/ok" ]; r=$?
     rm -rf "$STATE_DIR"
@@ -716,7 +599,7 @@ fi
 # ------------------------------------------------------------------
 # 1. Run ./start.sh with the inner script
 # ------------------------------------------------------------------
-echo ">>> Starting Debian via ./start.sh ..."
+echo ">>> Starting @DISTRO_NAME@ via ./start.sh ..."
 ./start.sh "bash /root/.de-setup/inner.sh"
 
 if [ ! -f "$STATE_DIR/session" ]; then
@@ -733,7 +616,7 @@ if [ ! -s "$STATE_DIR/users" ]; then
 fi
 
 # ------------------------------------------------------------------
-# 2. Helpers inside Debian + per-user scripts
+# 2. Helpers inside @DISTRO_NAME@ + per-user scripts
 # ------------------------------------------------------------------
 write_helpers
 echo "$SESSION" > "$RFSML/etc/desktop-session"
@@ -760,10 +643,10 @@ echo
 echo "X11 : ./start-x11-<user>.sh"
 echo "VNC : ./start-vnc-<user>.sh [1280x720] [local], then connect to the address it shows"
 echo "      (devices on the same Wi-Fi can connect too, unless you add 'local')"
-echo "GPU : used by X11 if it works. Change it inside Debian with: sudo desktop-gpu"
+echo "GPU : used by X11 if it works. Change it inside @DISTRO_NAME@ with: sudo desktop-gpu"
 echo
 echo "Security: Firefox, Chromium and VS Code run without their security sandbox, which"
-echo "can't work here. A harmful website could reach your files in Debian, so be careful"
+echo "can't work here. A harmful website could reach your files in @DISTRO_NAME@, so be careful"
 echo "with sites you don't trust."
 echo
-echo "More apps: ./setup-desktop-debian12.sh --apps"
+echo "More apps: ./@SETUP_SCRIPT@ --apps"

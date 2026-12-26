@@ -6,9 +6,9 @@ Tick a box when the step is done. The name in brackets is who does it. The finis
 
 ## Status
 
-- [ ] Phase 0: Decisions
+- [x] Phase 0: Decisions
 - [x] Phase 1: Prove that the GPU works, in the current Debian 12 app
-- [ ] Phase 2: Make the distro a build setting
+- [x] Phase 2: Make the distro a build setting
 - [ ] Phase 3: Debian 13
 - [ ] Phase 4: Ubuntu 26.04
 - [ ] Phase 5: Ubuntu 24.04
@@ -57,8 +57,8 @@ Not possible or not planned:
 ## Phase 0: Decisions
 
 - [x] Choose the Ubuntu versions (Ravi): the last two LTS releases, 26.04 and 24.04. Ubuntu gives each LTS five years of standard updates: until 2031 for 26.04, and 2029 for 24.04.
-- [ ] Confirm the package names in the table (Ravi). Changing one later means rebuilding all its packages.
-- [ ] Confirm the signing key (Ravi): the same public key as Debian 12, unless you choose another
+- [x] Confirm the package names in the table (Ravi). Changing one later means rebuilding all its packages.
+- [x] Confirm the signing key (Ravi): the same public key as Debian 12, unless you choose another
 
 ## Phase 1: Prove that the GPU works
 
@@ -105,14 +105,14 @@ We can't test other GPUs without another phone.
 
 ## Phase 2: Make the distro a build setting
 
-- [ ] Add one settings file per app: package name, app name, distro, display and ports (Claude)
-- [ ] Use it everywhere the name is fixed now: `app/build.gradle`, `TermuxConstants.java`, `strings.xml`, `shortcuts.xml`, `DebianInstaller`, `SessionChooser`, `BundledFiles` and the bundled scripts (Claude)
-- [ ] Give each app its own icon colour, so they are easy to tell apart (Claude)
-- [ ] Split the setup script into a shared part and one part per distro. The build joins them into one complete script for each app (Claude)
-- [ ] Move the Linux systems out of Git and into GitHub releases with a checksum, like the Termux packages. Each change now adds about 19 MB to the Git history (Claude)
-- [ ] Let the `termux-packages` workflow build for any of the package names (Claude)
-- [ ] Let the release workflow build any of the apps from its tag, such as `debian13-v1.0.0` (Claude)
-- [ ] **Done when:** Debian 12 builds from the new settings, and updates the released app without losing data
+- [x] Add one settings file per app: package name, app name, distro, display and ports (Claude). They are in `distros/<app>/distro.properties`, and `./gradlew -Pdistro=<app>` or `scripts/build-release.sh <app>` builds that app.
+- [x] Use it everywhere the name is fixed now: `app/build.gradle`, `TermuxConstants.java`, `strings.xml`, `shortcuts.xml`, `DebianInstaller`, `SessionChooser`, `BundledFiles` and the bundled scripts (Claude)
+- [x] Give each app its own icon colour, so they are easy to tell apart (Claude)
+- [x] Split the setup script into a shared part and one part per distro. The build joins them into one complete script for each app (Claude)
+- [x] Move the Linux systems out of Git and into GitHub releases with a checksum, like the Termux packages. Each change now adds about 19 MB to the Git history (Claude)
+- [x] Let the `termux-packages` workflow build for any of the package names (Claude). Pushing a tag such as `debian13-bootstrap-v1` there starts the build.
+- [x] Let the release workflow build any of the apps from its tag, such as `debian13-v1.0.0` (Claude)
+- [x] **Done when:** Debian 12 builds from the new settings, and updates the released app without losing data
 
 ## Phase 3: Debian 13
 
@@ -164,7 +164,7 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
 - [x] Bind an empty PCI device list in the start scripts (Claude). Android blocks the real one, and that stopped the GPU process of Chromium and VS Code. The other distros need this too
 - [x] Run the full setup with XFCE and all apps on a clean copy of the bundled Debian (Claude). No errors, and all final checks passed. VLC needed its plugin folder set, because it looks for it under the Android path. The other distros need this too
 - [x] Prepare 0.119.0 (Claude). The release page now takes its "What's new" part from `docs/whats-new.md`
-- [ ] Publish 0.119.0 with the tag `debian12-v0.119.0` (Ravi approves)
+- [x] Publish 0.119.0 with the tag `debian12-v0.119.0` (Ravi approves)
 - Only XFCE is tested on the GPU (Ravi's decision). KDE Plasma, Cinnamon, GNOME, Budgie and Enlightenment draw the whole desktop with OpenGL, which stayed black with XFCE's window manager, so they keep using software drawing. LXDE, LXQt and MATE use the GPU, untested
 - [ ] Add VirGL to the app (Claude): build the server into the APK, start it with the X11 desktop on phones where Zink doesn't work, and add `virgl` to `desktop-gpu`. Use software drawing for VS Code there until it is tested
 - [ ] Test VirGL on a phone with another GPU, such as Mali (Ravi, if you can get one)

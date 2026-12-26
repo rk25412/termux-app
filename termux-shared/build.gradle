@@ -32,6 +32,8 @@ android {
     }
 
     defaultConfig {
+        buildConfigField "String", "TERMUX_PACKAGE_NAME", "\"${rootProject.ext.distro.values.PACKAGE_NAME}\""
+        buildConfigField "String", "TERMUX_APP_NAME", "\"${rootProject.ext.distro.values.APP_NAME}\""
         compileSdkVersion project.properties.compileSdkVersion.toInteger()
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
@@ -41,6 +43,15 @@ android {
                 cppFlags ''
             }
         }
+    }
+
+    // Resources with the name of the app or package, see "gradle/distro.gradle"
+    sourceSets {
+        main.res.srcDir layout.buildDirectory.dir("templates/res")
+    }
+
+    buildFeatures {
+        buildConfig true // Used by TermuxConstants
     }
 
     buildTypes {
@@ -72,6 +83,20 @@ android {
         }
     }
 }
+
+def distro = rootProject.ext.distro
+
+task fillTemplates(type: Sync) {
+    from "src/main/templates"
+    into layout.buildDirectory.dir("templates")
+    inputs.properties distro.values
+    filteringCharset "UTF-8"
+    rename { it.replace("@DISTRO_ID@", distro.id) }
+    eachFile { file -> file.filter(org.apache.tools.ant.filters.ReplaceTokens, tokens: distro.values) }
+    includeEmptyDirs = false
+}
+
+preBuild.dependsOn(fillTemplates)
 
 dependencies {
     testImplementation "junit:junit:4.13.2"

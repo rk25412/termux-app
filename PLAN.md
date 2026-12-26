@@ -22,7 +22,7 @@
 - [x] Test `start.sh` and `apt` on the phone
 - [x] Test the desktop script: XFCE runs in Termux:X11, and the VNC server accepts connections
 
-Files: `data/debian12-rootfs.tar.xz`, `data/setup-desktop-debian12.sh`
+Files: these were in `data/`. The system is now in the release `rootfs-debian12-v1`, and the scripts are made from `distros/shared` and `distros/debian12`.
 
 SHA-256 of the tarball: `4f5bbe0fecb817aee9e45064d585717694890550badd63733f1d2c91eab4fc26`
 

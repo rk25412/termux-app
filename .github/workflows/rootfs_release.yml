@@ -1,0 +1,44 @@
+name: Linux system release
+
+# Publishes the Linux system (rootfs) of an app, which the app build downloads.
+# The Debian 12 one was made from a phone backup and used to be in this repository,
+# so this takes the file from the last commit that has it.
+# To publish it, push the tag that is rootfsTag in distros/debian12/distro.properties.
+
+on:
+  push:
+    tags:
+      - 'rootfs-debian12-v1'
+
+env:
+  SOURCE_COMMIT: 99e34ecb
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Get the file and compare it with the settings
+        run: |
+          setting() { sed -n "s/^$1=//p" distros/debian12/distro.properties; }
+          [ "$(setting rootfsTag)" = "$GITHUB_REF_NAME" ]
+          git show "$SOURCE_COMMIT:data/debian12-rootfs.tar.xz" > rootfs-debian12.tar.xz
+          echo "$(setting rootfsSha256)  rootfs-debian12.tar.xz" | tee rootfs-debian12.tar.xz.sha256
+          sha256sum -c rootfs-debian12.tar.xz.sha256
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" rootfs-debian12.tar.xz rootfs-debian12.tar.xz.sha256 \
+            --verify-tag --latest=false --title "Linux system for Debian 12 (${GITHUB_REF_NAME##*-})" \
+            --notes "The slim Debian 12 system inside the Debian 12 app. You don't need to download it yourself: it is part of the APK."

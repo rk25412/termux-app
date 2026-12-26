@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 
 import androidx.annotation.NonNull;
 
+import com.termux.BuildConfig;
 import com.termux.R;
 import com.termux.shared.termux.TermuxConstants;
 
@@ -19,7 +20,7 @@ import java.util.regex.Pattern;
  * Asks which user and interface to start a new session with.
  * <p/>
  * The choices are the start scripts in the home directory: "start.sh" logs in as root, and
- * "setup-desktop-debian12.sh" creates a "start-cli-&lt;user&gt;.sh", "start-x11-&lt;user&gt;.sh" and
+ * "setup-desktop-&lt;distro&gt;.sh" creates a "start-cli-&lt;user&gt;.sh", "start-x11-&lt;user&gt;.sh" and
  * "start-vnc-&lt;user&gt;.sh" for every user. So new users show up without changes here.
  */
 public final class SessionChooser {
@@ -34,8 +35,8 @@ public final class SessionChooser {
         void onCancelled();
     }
 
-    private static final String ROOT_SCRIPT = "start.sh";
-    static final String SETUP_SCRIPT = "setup-desktop-debian12.sh";
+    static final String START_SCRIPT = "start.sh";
+    static final String SETUP_SCRIPT = "setup-desktop-" + BuildConfig.DISTRO_ID + ".sh";
 
     /** User names as allowed by the setup script. */
     private static final Pattern USER_SCRIPT = Pattern.compile("start-(cli|x11|vnc)-([a-z_][a-z0-9_-]*)\\.sh");
@@ -56,10 +57,10 @@ public final class SessionChooser {
 
     private SessionChooser() {}
 
-    /** Show the menu, or call the listener right away if Debian is not installed. */
+    /** Show the menu, or call the listener right away if the Linux system is not installed. */
     public static void show(@NonNull Activity activity, @NonNull Listener listener) {
         File home = TermuxConstants.TERMUX_HOME_DIR;
-        if (!new File(home, "Debian").isDirectory() || !new File(home, ROOT_SCRIPT).isFile()) {
+        if (!new File(home, BuildConfig.DISTRO_NAME).isDirectory() || !new File(home, START_SCRIPT).isFile()) {
             listener.onTermuxShell();
             return;
         }
@@ -74,14 +75,14 @@ public final class SessionChooser {
             actions.add(() -> chooseInterface(activity, listener, user, users.get(user)));
         }
         labels.add(activity.getString(R.string.session_chooser_root));
-        actions.add(() -> run(listener, RUN_COMMAND, ROOT_SCRIPT, "root"));
+        actions.add(() -> run(listener, RUN_COMMAND, START_SCRIPT, "root"));
         labels.add(activity.getString(R.string.session_chooser_termux));
         actions.add(listener::onTermuxShell);
         if (new File(home, SETUP_SCRIPT).isFile()) {
             labels.add(activity.getString(R.string.session_chooser_setup));
             actions.add(() -> run(listener, RUN_AND_WAIT_COMMAND, SETUP_SCRIPT,
                 activity.getString(R.string.session_chooser_setup)));
-            if (hasX11 && canAddGpuSupport(new File(home, "Debian"), ADRENO_DEVICE)) {
+            if (hasX11 && canAddGpuSupport(new File(home, BuildConfig.DISTRO_NAME), ADRENO_DEVICE)) {
                 labels.add(activity.getString(R.string.session_chooser_gpu));
                 actions.add(() -> run(listener, ADD_GPU_COMMAND, SETUP_SCRIPT,
                     activity.getString(R.string.session_chooser_gpu)));

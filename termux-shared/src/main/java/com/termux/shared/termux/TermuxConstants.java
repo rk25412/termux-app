@@ -3,6 +3,7 @@ package com.termux.shared.termux;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 
+import com.termux.shared.BuildConfig;
 import com.termux.shared.shell.command.ExecutionCommand;
 import com.termux.shared.shell.command.ExecutionCommand.Runner;
 
@@ -347,9 +348,9 @@ public final class TermuxConstants {
      */
 
     /** Termux app name */
-    public static final String TERMUX_APP_NAME = "Debian 12"; // Default: "Termux"
+    public static final String TERMUX_APP_NAME = BuildConfig.TERMUX_APP_NAME; // Default: "Termux"
     /** Termux package name */
-    public static final String TERMUX_PACKAGE_NAME = "termux.debian12"; // Default: "com.termux"
+    public static final String TERMUX_PACKAGE_NAME = BuildConfig.TERMUX_PACKAGE_NAME; // Default: "com.termux"
     /**
      * Termux app Java namespace, which is the "namespace" in "build.gradle" of termux-app. Class names
      * of app components must be built from this and not from {@link #TERMUX_PACKAGE_NAME}, since the

@@ -7,12 +7,14 @@ import android.content.res.AssetFileDescriptor;
 import android.os.StatFs;
 import android.view.WindowManager;
 
+import com.termux.BuildConfig;
 import com.termux.R;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -20,7 +22,8 @@ import java.io.OutputStream;
 import java.util.Map;
 
 /**
- * Unpacks the Debian rootfs in the APK to ~/Debian, next to the scripts that start it.
+ * Unpacks the Linux system (rootfs) in the APK to the home directory, next to the scripts that start
+ * it. The directory is "Debian" or "Ubuntu". The comments below only mention Debian.
  * <p/>
  * The rootfs is unpacked to a staging directory first and moved to ~/Debian as the last step. So if
  * ~/Debian exists, it is complete and is never touched again, including after app updates. If the
@@ -30,10 +33,13 @@ final class DebianInstaller {
 
     private static final String LOG_TAG = "DebianInstaller";
 
-    /** Copied from the "data" directory of the project by "app/build.gradle". */
-    private static final String ROOTFS_ASSET = "debian12-rootfs.tar.xz";
+    /** These assets are added by "app/build.gradle". */
+    private static final String ROOTFS_ASSET = "rootfs.tar.xz";
 
-    private static final File DEBIAN_DIR = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, "Debian");
+    private static final String[] SCRIPT_ASSETS = {SessionChooser.START_SCRIPT, SessionChooser.SETUP_SCRIPT};
+
+    /** Also the name of the directory in the tarball. */
+    private static final File DEBIAN_DIR = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, BuildConfig.DISTRO_NAME);
 
     private static final String STAGING_DIR_PATH = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.debian-staging";
 
@@ -44,22 +50,19 @@ final class DebianInstaller {
     private static final int MAX_OUTPUT_LENGTH = 2000;
 
     /**
-     * Reads the rootfs tarball from stdin. Arguments: staging directory, home directory.
-     * Existing start scripts are kept, since the user may have changed them.
+     * Reads the rootfs tarball from stdin.
+     * Arguments: staging directory, home directory, name of the directory in the tarball.
      */
     static final String INSTALL_SCRIPT =
         "set -eu -o pipefail\n" +
-        "staging=$1 home=$2\n" +
+        "staging=$1 home=$2 name=$3\n" +
         "rm -rf \"$staging\"\n" +
         "mkdir -p \"$staging\"\n" +
         "xz -dc | tar -xp -C \"$staging\" -f -\n" +
         "for type in rsa ecdsa ed25519; do\n" +
-        "  ssh-keygen -q -t $type -N '' -C root@localhost -f \"$staging/Debian/etc/ssh/ssh_host_${type}_key\"\n" +
+        "  ssh-keygen -q -t $type -N '' -C root@localhost -f \"$staging/$name/etc/ssh/ssh_host_${type}_key\"\n" +
         "done\n" +
-        "for script in start.sh setup-desktop-debian12.sh; do\n" +
-        "  [ -e \"$home/$script\" ] || mv \"$staging/$script\" \"$home/$script\"\n" +
-        "done\n" +
-        "mv \"$staging/Debian\" \"$home/Debian\"\n" +
+        "mv \"$staging/$name\" \"$home/$name\"\n" +
         "rm -rf \"$staging\"\n";
 
     private DebianInstaller() {}
@@ -123,7 +126,7 @@ final class DebianInstaller {
         Logger.logInfo(LOG_TAG, "Installing Debian to \"" + DEBIAN_DIR + "\".");
 
         ProcessBuilder builder = new ProcessBuilder(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash",
-            "-c", INSTALL_SCRIPT, "install-debian", STAGING_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH);
+            "-c", INSTALL_SCRIPT, "install-debian", STAGING_DIR_PATH, TermuxConstants.TERMUX_HOME_DIR_PATH, BuildConfig.DISTRO_NAME);
         builder.redirectErrorStream(true);
         Map<String, String> environment = builder.environment();
         environment.remove("LD_PRELOAD");
@@ -137,6 +140,8 @@ final class DebianInstaller {
         File homeDir = TermuxConstants.TERMUX_HOME_DIR;
         if (!homeDir.isDirectory() && !homeDir.mkdirs())
             throw new IOException("Failed to create \"" + homeDir + "\"");
+
+        for (String script : SCRIPT_ASSETS) installScript(activity, script, new File(homeDir, script));
 
         Process process = builder.start();
 
@@ -185,6 +190,17 @@ final class DebianInstaller {
             throw new IOException("\"" + DEBIAN_DIR + "\" is missing after installation", writeError);
 
         Logger.logInfo(LOG_TAG, "Debian installed successfully.");
+    }
+
+    /** An existing script is kept, since the user may have changed it. */
+    private static void installScript(Activity activity, String asset, File target) throws IOException {
+        if (target.exists()) return;
+        File temporary = new File(target.getPath() + ".new");
+        try (InputStream in = activity.getAssets().open(asset); OutputStream out = new FileOutputStream(temporary)) {
+            out.write(BundledFiles.readAll(in));
+        }
+        if (!temporary.setExecutable(true, true) || !temporary.renameTo(target))
+            throw new IOException("Failed to create \"" + target + "\"");
     }
 
     private static void showErrorDialog(Activity activity, Runnable whenDone, String message) {

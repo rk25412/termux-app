@@ -1,17 +1,14 @@
 name: GPU driver release
 
-# Publishes a tested GPU driver, which setup-desktop-debian12.sh downloads.
+# Publishes a tested GPU driver, which the desktop setup in the app downloads.
 # It is not built again: this takes the file from an earlier "GPU driver" run, so
 # phones get exactly the driver that was tested. To release a new one, update the
-# run below and GPU_URL and GPU_SHA256 in the setup script, then push the new tag.
+# gpuDriver settings in distros/<distro>/distro.properties, then push the new tag.
 
 on:
   push:
     tags:
-      - 'gpu-driver-debian12-v*'
-
-env:
-  TESTED_RUN: 51978389339
+      - 'gpu-driver-*-v*'
 
 permissions:
   actions: read
@@ -24,20 +21,32 @@ jobs:
       - name: Clone repository
         uses: actions/checkout@v6
 
+      - name: Read the settings
+        run: |
+          distro="${GITHUB_REF_NAME#gpu-driver-}"
+          distro="${distro%-v*}"
+          setting() { sed -n "s/^$1=//p" "distros/$distro/distro.properties"; }
+          if [ "$(setting gpuDriverTag)" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::gpuDriverTag in distros/$distro/distro.properties is not $GITHUB_REF_NAME"
+            exit 1
+          fi
+          {
+            echo "DISTRO=$distro"
+            echo "APP_NAME=$(setting appName)"
+            echo "TESTED_RUN=$(setting gpuDriverRun)"
+            echo "SHA256=$(setting gpuDriverSha256)"
+          } >> "$GITHUB_ENV"
+
       - name: Get the tested driver
         uses: actions/download-artifact@v6
         with:
-          name: gpu-driver-debian12
+          name: gpu-driver-${{ env.DISTRO }}
           run-id: ${{ env.TESTED_RUN }}
           github-token: ${{ github.token }}
           path: out
 
       - name: Check that it is the driver the setup script expects
-        run: |
-          script=data/setup-desktop-debian12.sh
-          grep -q "^GPU_URL=.*/$GITHUB_REF_NAME/gpu-driver-debian12-arm64.tar.xz$" "$script"
-          sum="$(sed -n 's/^GPU_SHA256=//p' "$script")"
-          echo "$sum  out/gpu-driver-debian12-arm64.tar.xz" | sha256sum -c -
+        run: echo "$SHA256  out/gpu-driver-$DISTRO-arm64.tar.xz" | sha256sum -c -
 
       - name: Publish the release
         env:
@@ -45,9 +54,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cat > notes.md <<NOTES
-          Graphics driver (Mesa) for Adreno GPUs, for the Debian 12 app. You don't need to download it yourself: the desktop setup in the app does it.
+          Graphics driver (Mesa) for Adreno GPUs, for the $APP_NAME app. You don't need to download it yourself: the desktop setup in the app does it.
 
           Built from [mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container) with the [scripts in this repository](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/gpu-driver). Mesa is under the MIT license. The license and the exact source commit are inside the file, in \`share/doc\`.
           NOTES
           gh release create "$GITHUB_REF_NAME" out/* --verify-tag --latest=false \
-            --title "GPU driver for Debian 12 (${GITHUB_REF_NAME##*-})" --notes-file notes.md
+            --title "GPU driver for $APP_NAME (${GITHUB_REF_NAME##*-})" --notes-file notes.md
