@@ -1,1 +1,9 @@
 include ':app', ':termux-shared', ':terminal-emulator', ':terminal-view'
+
+// The X11 server and its activity, from the "termux-x11" submodule. It is meant to be embedded, and
+// takes the application id from the app that depends on it.
+include ':lorie', ':shell-loader', ':shell-loader:stub'
+project(':lorie').projectDir = file('termux-x11/lorie')
+project(':shell-loader').projectDir = file('termux-x11/shell-loader')
+// Only the stubs are needed. The loader itself is replaced by "app/src/main/assets/prefix/bin/termux-x11".
+project(':shell-loader').buildFileName = 'unused.gradle'

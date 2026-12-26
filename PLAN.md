@@ -10,7 +10,7 @@
 - [x] Phase 0: Setup
 - [x] Phase 1: Rebuild the Termux packages
 - [x] Phase 2: Rename the app
-- [ ] Phase 3: Bundle Debian
+- [x] Phase 3: Bundle Debian
 - [ ] Phase 4: Build in Termux:X11
 - [ ] Phase 5: Finish and release
 
@@ -68,18 +68,18 @@ The Java code and namespace stay under `com.termux`.
 - [x] Never overwrite an existing Debian when the app updates (Claude)
 - [x] Change the `com.termux` paths in `start.sh` and the desktop script (Claude)
 - [x] Fix the false `sudo-group` failure in the desktop script's self-test (Claude)
-- [ ] Make `pkg install` explain that it isn't supported, since the official repos only have `com.termux` packages (Claude)
+- [x] Make `pkg install` explain that it isn't supported, since the official repos only have `com.termux` packages (Claude)
 - [x] Repack the tarball and update its SHA-256 in this file (Claude)
 - [x] **Done when:** a fresh install reaches a Debian shell without downloading anything
 
 ## Phase 4: Build in Termux:X11
 
-- [ ] Create a separate branch (Claude)
-- [ ] Add the `lorie` and `shell-loader` modules from [termux-x11](https://github.com/termux/termux-x11), pinned to one commit (Claude)
-- [ ] Raise `minSdkVersion` from 21 to 24 (Claude)
-- [ ] Align the Android Gradle Plugin versions: 8.13.2 here, 9.3.1 upstream (Claude)
-- [ ] Merge the `LorieApp` startup code into `TermuxApplication` (Claude)
-- [ ] Build the `termux-x11` launcher for the new package name (Claude)
+- [x] Create a separate branch, `termux-debian12-x11` (Claude)
+- [x] Add the `lorie` module from [termux-x11](https://github.com/termux/termux-x11) as an unmodified submodule, pinned to one commit (Claude)
+- [x] Raise `minSdkVersion` from 21 to 24 (Claude)
+- [x] Check that the module builds with our Android Gradle Plugin, 8.13.2 (Claude)
+- [x] Merge the `LorieApp` startup code into `TermuxApplication` (Claude)
+- [x] Add a `termux-x11` launcher script that the app installs and updates (Claude)
 - [ ] Make the desktop script open the built-in X11 screen, then repack the tarball (Claude)
 - [ ] **Done when:** `./start-x11-<user>.sh` shows XFCE without the separate Termux:X11 app
 

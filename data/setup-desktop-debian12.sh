@@ -155,13 +155,13 @@ EOF
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
 command -v termux-x11 >/dev/null || {
-    echo "X11 is not available in this version of the app. Use ./start-vnc-__USER__.sh instead."; exit 1; }
+    echo "The termux-x11 command is missing. Update the app, or use ./start-vnc-__USER__.sh instead."; exit 1; }
 
 # Sound
 pulseaudio --start --exit-idle-time=-1 \
   --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" 2>/dev/null
 
-# Restart the Termux:X11 server on display :0
+# Restart the X11 server of the app on display :0
 pkill -f "com.termux.x11" 2>/dev/null; sleep 1
 mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
 rm -f "$TMPDIR/.X11-unix/X0" "$TMPDIR/.X0-lock"
@@ -169,12 +169,12 @@ export XDG_RUNTIME_DIR="$TMPDIR"
 termux-x11 :0 >"$TMPDIR/termux-x11.log" 2>&1 &
 for i in $(seq 20); do [ -S "$TMPDIR/.X11-unix/X0" ] && break; sleep 0.5; done
 if [ ! -S "$TMPDIR/.X11-unix/X0" ]; then
-    echo "Termux:X11 server did not start. Log:"; cat "$TMPDIR/termux-x11.log"; exit 1
+    echo "The X11 server did not start. Log:"; cat "$TMPDIR/termux-x11.log"; exit 1
 fi
-am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1
-echo "Termux:X11 started - switch to the Termux:X11 app."
+am start --user 0 -n termux.debian12/com.termux.x11.MainActivity >/dev/null 2>&1
+echo "The desktop opens in its own screen. Press Ctrl+C here to stop it."
 
-# Stop the Termux:X11 server when the desktop ends (also on Ctrl+C or closing Termux)
+# Stop the X11 server when the desktop ends (also on Ctrl+C or closing Termux)
 stop_x11() { pkill termux-x11 2>/dev/null; pkill -f "com.termux.x11" 2>/dev/null; }
 trap stop_x11 EXIT
 trap 'exit 130' INT TERM HUP
@@ -263,21 +263,21 @@ EOF
 ./start-cli-$U.sh "$VT" >/dev/null 2>&1 && pass "Xvnc starts and accepts connections" \
     || fail "Xvnc test server did not start"
 
-echo "-- Termux:X11 --"
+echo "-- X11 --"
 command -v pulseaudio >/dev/null && pass "pulseaudio installed" || warn "pulseaudio missing (no sound)"
 if command -v termux-x11 >/dev/null; then
-    pass "termux-x11 package installed"
+    pass "termux-x11 installed"
     mkdir -p "$TMPDIR/.X11-unix"; chmod 1777 "$TMPDIR/.X11-unix"
     rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
     termux-x11 :9 >/dev/null 2>&1 &
     XP=$!
     ./start-cli-$U.sh 'for i in $(seq 20); do xdpyinfo -display :9 >/dev/null 2>&1 && exit 0; sleep 0.5; done; exit 1' >/dev/null 2>&1 \
-        && pass "Termux:X11 server starts and Debian can connect" \
-        || fail "Termux:X11 test server did not respond on :9"
+        && pass "X11 server starts and Debian can connect" \
+        || fail "X11 test server did not respond on :9"
     kill $XP 2>/dev/null; pkill -f "com.termux.x11.* :9" 2>/dev/null
     rm -f "$TMPDIR/.X11-unix/X9" "$TMPDIR/.X9-lock"
 else
-    warn "X11 is not available in this version of the app (use VNC)"
+    warn "termux-x11 is missing (update the app, or use VNC)"
 fi
 
 echo "================================================"
@@ -512,6 +512,6 @@ echo
 echo ">>> Checking VNC and X11 ..."
 ./check-desktop.sh "$FIRST_USER"
 echo
-echo "X11 : ./start-x11-<user>.sh   (not in this version of the app yet)"
+echo "X11 : ./start-x11-<user>.sh"
 echo "VNC : ./start-vnc-<user>.sh [1280x720] [lan], then connect to 127.0.0.1:5901"
 echo "      (add 'lan' to connect from a laptop on the same Wi-Fi)"

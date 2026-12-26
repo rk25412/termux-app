@@ -15,3 +15,10 @@ allprojects {
         maven { url "https://jitpack.io" }
     }
 }
+
+// The build files of the termux-x11 submodule are used unchanged, so limit it to our ABI from here.
+project(':lorie') {
+    plugins.withId('com.android.library') {
+        android.defaultConfig.ndk.abiFilters 'arm64-v8a'
+    }
+}

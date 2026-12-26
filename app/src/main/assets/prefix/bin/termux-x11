@@ -1,0 +1,19 @@
+#!/data/data/termux.debian12/files/usr/bin/sh
+# Starts the X11 server that is built into the app: termux-x11 :0
+# Installed by the app, which replaces changes to this file.
+
+PREFIX=/data/data/termux.debian12/files/usr
+export TMPDIR="${TMPDIR:-$PREFIX/tmp}"
+export XKB_CONFIG_ROOT="${XKB_CONFIG_ROOT:-$PREFIX/share/X11/xkb}"
+
+# The server gets a clean linker environment, and restores these for programs that it starts.
+[ -n "${LD_LIBRARY_PATH-}" ] && export XSTARTUP_LD_LIBRARY_PATH="$LD_LIBRARY_PATH"
+[ -n "${LD_PRELOAD-}" ] && export XSTARTUP_LD_PRELOAD="$LD_PRELOAD"
+[ -n "${CLASSPATH-}" ] && export XSTARTUP_CLASSPATH="$CLASSPATH"
+unset LD_LIBRARY_PATH LD_PRELOAD
+
+CLASSPATH="$(/system/bin/pm path termux.debian12 2>/dev/null </dev/null | sed -n 's/^package://p' | head -n 1)"
+[ -n "$CLASSPATH" ] || { echo "termux-x11: could not find the app" >&2; exit 1; }
+export CLASSPATH
+
+exec /system/bin/app_process -Xnoimage-dex2oat / "--nice-name=termux-x11 com.termux.x11 $*" com.termux.x11.CmdEntryPoint "$@"

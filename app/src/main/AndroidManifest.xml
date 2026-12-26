@@ -47,7 +47,16 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="false"
         android:theme="@style/Theme.TermuxApp.DayNight.DarkActionBar"
+        tools:replace="android:name,android:allowBackup"
         tools:targetApi="m">
+
+        <!-- The X11 screen, from the termux-x11 submodule. Opened by the start scripts, so without a launcher icon. -->
+        <activity
+            android:name="com.termux.x11.MainActivity"
+            android:label="@string/x11_activity_label"
+            tools:replace="android:label">
+            <intent-filter tools:node="removeAll" />
+        </activity>
 
         <activity
             android:name=".app.TermuxActivity"
