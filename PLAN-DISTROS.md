@@ -121,9 +121,14 @@ We can't test other GPUs without another phone.
 - [x] Write `setup-desktop-debian13.sh` with all 14 desktop choices (Claude). Debian 12 and 13 share it: only Budgie, the GNOME tray icons and Firefox needed changes
 - [x] Fix the error message when Enlightenment starts. The fix is in the shared setup script, so all apps get it (Claude)
 - [x] Fix the "Oh no! Something has gone wrong" screen when Budgie starts, also in the shared setup script (Claude). Tested on Debian 12. Debian 13 has a newer Budgie, so check it there
-- [ ] Add our graphics driver and the automatic GPU choice (Claude)
+- [x] Add our graphics driver and the automatic GPU choice (Claude)
 - [x] Build the app and install it next to Debian 12. The first start, `apt`, the time zone and the X11 server work (Claude)
 - [ ] Run the [test list](#test-list) (both)
+  - [x] Desktop setup with Cinnamon, X11, VNC from the Mac, SSH on port 8023, `sudo`, sound server (not listened to), GPU chosen automatically
+  - [x] Desktops of Debian 12 and 13 at the same time. Stopping one doesn't affect the other
+  - [ ] Budgie and Enlightenment start without their error messages
+  - [ ] XFCE on the GPU, with Firefox
+  - [ ] Installing an app update keeps the system, users and files
 - [ ] Publish the release (Ravi approves)
 
 ## Phase 4: Ubuntu 26.04 LTS
