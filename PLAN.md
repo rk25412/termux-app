@@ -11,7 +11,7 @@
 - [x] Phase 1: Rebuild the Termux packages
 - [x] Phase 2: Rename the app
 - [x] Phase 3: Bundle Debian
-- [ ] Phase 4: Build in Termux:X11
+- [x] Phase 4: Build in Termux:X11
 - [ ] Phase 5: Finish and release
 
 ## Debian package (done)
@@ -24,7 +24,7 @@
 
 Files: `data/debian12-rootfs.tar.xz`, `data/setup-desktop-debian12.sh`
 
-SHA-256 of the tarball: `9faa068d902665950721d762202f494c977be0563c4006bfc7591e5d3f6d4427`
+SHA-256 of the tarball: `1ebb319dbefeb3562bcd6cc4369abbd93d72ca931de3df8fa7ceb76259a342ae`
 
 ## Phase 0: Setup
 
@@ -81,7 +81,8 @@ The Java code and namespace stay under `com.termux`.
 - [x] Merge the `LorieApp` startup code into `TermuxApplication` (Claude)
 - [x] Add a `termux-x11` launcher script that the app installs and updates (Claude)
 - [x] Make the desktop script open the built-in X11 screen (Claude)
-- [ ] Repack the tarball with the new desktop script and update its SHA-256 in this file (Claude)
+- [x] Make Debian follow the time zone of the phone, in `start.sh` (Claude)
+- [x] Repack the tarball with the new desktop script and update its SHA-256 in this file (Claude)
 - [x] **Done when:** `./start-x11-<user>.sh` shows XFCE without the separate Termux:X11 app
 
 ## Phase 5: Finish and release
