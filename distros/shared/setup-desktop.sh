@@ -495,6 +495,12 @@ if [ "$c" = 3 ]; then
     dpkg-divert --local --rename --add /usr/bin/lxpolkit >/dev/null && ln -sf /bin/true /usr/bin/lxpolkit
 fi
 
+# Enlightenment: its system helper only accepts members of groups such as sudo. Programs in
+# proot get Android's groups instead, so it shows an error at every start. Allow all users.
+if [ "$c" = 9 ] && [ -f /etc/enlightenment/system.conf ]; then
+    sed -i 's/^\(user: *\* *\)deny:/\1allow:/' /etc/enlightenment/system.conf
+fi
+
 echo "$SESSION" > "$STATE/session"
 echo "$NAME"    > "$STATE/de_name"
 
