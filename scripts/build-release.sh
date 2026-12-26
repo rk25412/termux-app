@@ -25,6 +25,18 @@ apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
 certificate="$("$apksigner" verify --print-certs "$APK" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
 [ -n "$certificate" ] || { echo "The APK is not signed correctly." >&2; exit 1; }
 
+# The packages only work with the package name they were built for
+prefix="$(python3 - "$APK" <<'PY'
+import io, re, sys, zipfile
+lib = zipfile.ZipFile(sys.argv[1]).read("lib/arm64-v8a/libtermux-bootstrap.so")
+start, end = lib.find(b"PK\x03\x04"), lib.rfind(b"PK\x05\x06") + 22
+bash = zipfile.ZipFile(io.BytesIO(lib[start:end])).read("bin/bash")
+print(re.search(rb"/data/data/([\w.]+)/files/usr", bash)[1].decode())
+PY
+)"
+package="$(sed -n 's/^packageName=//p' "$settings")"
+[ "$prefix" = "$package" ] || { echo "The APK is for $package, but has the packages of $prefix." >&2; exit 1; }
+
 mkdir -p release
 version="$(sed -n 's/^versionName=//p' "$settings")"
 name="${distro}-${version}-arm64.apk"
