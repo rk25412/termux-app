@@ -14,12 +14,13 @@ WORK="$(mktemp -d)"
 R="$WORK/$DIR"
 
 echo "== Installing packages in $IMAGE"
+# tzdata-legacy: phones can use old time zone names, such as Asia/Calcutta
 docker rm -f rootfs >/dev/null 2>&1 || true
 docker run --name rootfs -e DEBIAN_FRONTEND=noninteractive "$IMAGE" bash -euc '
     apt-get update -q
     apt-get upgrade -qy
     apt-get install -qy --no-install-recommends \
-        nano openssh-client openssh-server ca-certificates procps tzdata
+        nano openssh-client openssh-server ca-certificates procps tzdata tzdata-legacy
     apt-get clean'
 sudo mkdir "$R"
 docker export rootfs | sudo tar -x -C "$R"

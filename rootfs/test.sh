@@ -27,6 +27,7 @@ trap 'sudo umount "$R/proc" "$R/dev"' EXIT
 for program in nano ssh sshd ps apt-get sha256sum su passwd; do
     check "$program is there" in_rootfs sh -c "command -v $program"
 done
+check "old time zone names are there" in_rootfs test -f /usr/share/zoneinfo/Asia/Calcutta
 check "packages are complete" in_rootfs sh -c 'dpkg --configure -a && test -z "$(dpkg --audit)"'
 check "apt update" in_rootfs apt-get update
 

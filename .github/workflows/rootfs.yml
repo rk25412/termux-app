@@ -37,6 +37,9 @@ jobs:
           path: out/
           if-no-files-found: error
 
+      - name: Show the checksum on the run page
+        run: echo "::notice title=SHA-256::$(cat out/*.sha256)"
+
       - name: Test the system
         shell: bash
         run: rootfs/test.sh ${{ matrix.distro }} out/rootfs-${{ matrix.distro }}.tar.xz 2>&1 | tee run.log
