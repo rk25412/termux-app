@@ -249,3 +249,6 @@ afterEvaluate {
         variant.javaCompileProvider.get().dependsOn(downloadBootstraps)
     }
 }
+
+// The native build embeds the bootstrap zip, so it must be downloaded first
+tasks.matching { it.name.startsWith("buildNdkBuild") }.configureEach { dependsOn(downloadBootstraps) }
