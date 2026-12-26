@@ -1,0 +1,49 @@
+name: Linux system
+
+# Builds the slim Linux systems (rootfs) of the apps from official images, and saves
+# them as artifacts of the run. "Linux system release" publishes a tested one.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - termux-debian12-x11
+    paths:
+      - 'rootfs/**'
+      - '.github/workflows/rootfs.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [debian13]
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+
+      - name: Build the system
+        run: rootfs/build.sh ${{ matrix.distro }} out
+
+      - name: Save the system
+        uses: actions/upload-artifact@v6
+        with:
+          name: rootfs-${{ matrix.distro }}
+          path: out/
+          if-no-files-found: error
+
+      - name: Test the system
+        shell: bash
+        run: rootfs/test.sh ${{ matrix.distro }} out/rootfs-${{ matrix.distro }}.tar.xz 2>&1 | tee run.log
+
+      - name: Show the reason for a failure on the run page
+        if: failure()
+        run: |
+          log="$(grep -A12 FAILED run.log | tail -c 3800 || true)"
+          log="${log//'%'/%25}"
+          echo "::error title=Failed checks::${log//$'\n'/%0A}"

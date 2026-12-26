@@ -29,6 +29,7 @@ JS
 try {
   const { SandboxUtils } = ChromeUtils.importESModule("resource://gre/modules/SandboxUtils.sys.mjs");
   SandboxUtils.maybeWarnAboutDisabledContentSandbox = () => {};
+  SandboxUtils.maybeWarnAboutMissingUserNamespaces = () => {};
 } catch (e) {
   // Another version of Firefox: only the warning comes back
 }

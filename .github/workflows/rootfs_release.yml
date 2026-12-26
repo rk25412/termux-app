@@ -1,19 +1,19 @@
 name: Linux system release
 
-# Publishes the Linux system (rootfs) of an app, which the app build downloads.
-# The Debian 12 one was made from a phone backup and used to be in this repository,
-# so this takes the file from the last commit that has it.
-# To publish it, push the tag that is rootfsTag in distros/debian12/distro.properties.
+# Publishes a tested Linux system (rootfs), which the app build downloads.
+# It is not built again: this takes the file from an earlier "Linux system" run.
+# To release a new one, update the rootfs settings in distros/<distro>/distro.properties,
+# then push the new tag.
+#
+# rootfs-debian12-v1 was made from a phone backup, and published from this repository.
 
 on:
   push:
     tags:
-      - 'rootfs-debian12-v1'
-
-env:
-  SOURCE_COMMIT: 99e34ecb
+      - 'rootfs-*-v*'
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -22,23 +22,39 @@ jobs:
     steps:
       - name: Clone repository
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          filter: blob:none
 
-      - name: Get the file and compare it with the settings
+      - name: Read the settings
         run: |
-          setting() { sed -n "s/^$1=//p" distros/debian12/distro.properties; }
-          [ "$(setting rootfsTag)" = "$GITHUB_REF_NAME" ]
-          git show "$SOURCE_COMMIT:data/debian12-rootfs.tar.xz" > rootfs-debian12.tar.xz
-          echo "$(setting rootfsSha256)  rootfs-debian12.tar.xz" | tee rootfs-debian12.tar.xz.sha256
-          sha256sum -c rootfs-debian12.tar.xz.sha256
+          distro="${GITHUB_REF_NAME#rootfs-}"
+          distro="${distro%-v*}"
+          setting() { sed -n "s/^$1=//p" "distros/$distro/distro.properties"; }
+          if [ "$(setting rootfsTag)" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::rootfsTag in distros/$distro/distro.properties is not $GITHUB_REF_NAME"
+            exit 1
+          fi
+          {
+            echo "DISTRO=$distro"
+            echo "APP_NAME=$(setting appName)"
+            echo "TESTED_RUN=$(setting rootfsRun)"
+            echo "SHA256=$(setting rootfsSha256)"
+          } >> "$GITHUB_ENV"
+
+      - name: Get the tested system
+        uses: actions/download-artifact@v6
+        with:
+          name: rootfs-${{ env.DISTRO }}
+          run-id: ${{ env.TESTED_RUN }}
+          github-token: ${{ github.token }}
+          path: out
+
+      - name: Check that it is the one in the settings
+        run: echo "$SHA256  out/rootfs-$DISTRO.tar.xz" | sha256sum -c -
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" rootfs-debian12.tar.xz rootfs-debian12.tar.xz.sha256 \
-            --verify-tag --latest=false --title "Linux system for Debian 12 (${GITHUB_REF_NAME##*-})" \
-            --notes "The slim Debian 12 system inside the Debian 12 app. You don't need to download it yourself: it is part of the APK."
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --latest=false \
+            --title "Linux system for $APP_NAME (${GITHUB_REF_NAME##*-})" \
+            --notes "The slim Linux system inside the $APP_NAME app. You don't need to download it yourself: it is part of the APK."

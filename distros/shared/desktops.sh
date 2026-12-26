@@ -24,7 +24,7 @@ while true; do
         2) NAME="LXQt";       PKGS="lxqt-core qterminal";                SESSION="startlxqt" ;;
         3) NAME="LXDE";       PKGS="lxde-core lxterminal";               SESSION="startlxde" ;;
         4) NAME="MATE";       PKGS="mate-desktop-environment-core mate-terminal"; SESSION="mate-session" ;;
-        5) NAME="KDE Plasma"; PKGS="kde-plasma-desktop konsole";         SESSION="startplasma-x11" ;;
+        5) NAME="KDE Plasma"; PKGS="kde-plasma-desktop kwin-x11 konsole"; SESSION="startplasma-x11" ;;
         6) NAME="Cinnamon";   PKGS="cinnamon-core gnome-terminal";       SESSION="cinnamon-session" ;;
         7) NAME="Ubuntu-style GNOME"
            PKGS="gnome-core gnome-tweaks gnome-shell-extension-dashtodock gnome-shell-extension-appindicator yaru-theme-gtk yaru-theme-icon yaru-theme-gnome-shell yaru-theme-sound"

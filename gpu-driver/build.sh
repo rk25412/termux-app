@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Mesa with support for Android's Adreno GPU interface (KGSL), for use inside
-# Debian. Run it as root in a debian:bookworm arm64 container:
-#   gpu-driver/build.sh <output folder>
+# Debian. Run it as root in a debian:bookworm or debian:trixie arm64 container:
+#   gpu-driver/build.sh <distro, such as debian12> <output folder>
 #
 # Everything goes into /opt/gpu-driver, so Debian's own Mesa stays untouched and
 # software drawing keeps working. Programs only use this driver through gpu-run.
@@ -17,8 +17,10 @@ GLSLANG_REPO=https://github.com/KhronosGroup/glslang.git
 GLSLANG_COMMIT=8a85691a0740d390761a1008b4696f57facd02c4 # 15.4.0
 
 PREFIX=/opt/gpu-driver
+DISTRO="$1"
+CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
+OUT="$(mkdir -p "$2" && cd "$2" && pwd)"
 WORK="$(mktemp -d)"
 
 fetch() { # <repository> <commit> <folder>
@@ -29,7 +31,11 @@ fetch() { # <repository> <commit> <folder>
 
 echo "== Installing build tools"
 export DEBIAN_FRONTEND=noninteractive
-echo 'deb http://deb.debian.org/debian bookworm-backports main' > /etc/apt/sources.list.d/backports.list
+TOOLS=(meson glslang-tools)
+if [ "$CODENAME" = bookworm ]; then # Its own versions are too old
+    echo 'deb http://deb.debian.org/debian bookworm-backports main' > /etc/apt/sources.list.d/backports.list
+    TOOLS=(-t bookworm-backports meson)
+fi
 apt-get update -q
 apt-get install -qy --no-install-recommends \
     git ca-certificates g++ cmake ninja-build pkg-config bison flex xz-utils \
@@ -38,14 +44,16 @@ apt-get install -qy --no-install-recommends \
     libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxrandr-dev libxxf86vm-dev \
     libxshmfence-dev libxcb1-dev libxcb-dri3-dev libxcb-glx0-dev \
     libxcb-present-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-sync-dev libxcb-xfixes0-dev
-apt-get install -qy --no-install-recommends -t bookworm-backports meson
+apt-get install -qy --no-install-recommends "${TOOLS[@]}"
 
-echo "== Building glslang"
-fetch "$GLSLANG_REPO" "$GLSLANG_COMMIT" "$WORK/glslang"
-cmake -S "$WORK/glslang" -B "$WORK/glslang/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DENABLE_OPT=OFF -DGLSLANG_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$WORK/tools"
-ninja -C "$WORK/glslang/build" install
-export PATH="$WORK/tools/bin:$PATH"
+if [ "$CODENAME" = bookworm ]; then
+    echo "== Building glslang"
+    fetch "$GLSLANG_REPO" "$GLSLANG_COMMIT" "$WORK/glslang"
+    cmake -S "$WORK/glslang" -B "$WORK/glslang/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DENABLE_OPT=OFF -DGLSLANG_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$WORK/tools"
+    ninja -C "$WORK/glslang/build" install
+    export PATH="$WORK/tools/bin:$PATH"
+fi
 command -v glslangValidator
 
 echo "== Building Mesa"
@@ -75,6 +83,6 @@ rm -rf "$R/include" "$R/lib/pkgconfig"
 install -D -m 755 "$HERE/gpu-run" "$R/bin/gpu-run"
 install -D -m 644 "$WORK/mesa/docs/license.rst" "$R/share/doc/LICENSE-mesa.rst"
 printf 'Source: %s\nCommit: %s\n' "$MESA_REPO" "$MESA_COMMIT" > "$R/share/doc/SOURCE"
-NAME=gpu-driver-debian12-arm64.tar.xz
+NAME="gpu-driver-$DISTRO-arm64.tar.xz"
 tar -C "$WORK/root" --owner=0 --group=0 -cJf "$OUT/$NAME" opt
 (cd "$OUT" && sha256sum "$NAME" > "$NAME.sha256" && cat "$NAME.sha256" && ls -l)

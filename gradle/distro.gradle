@@ -2,8 +2,9 @@
 //   ./gradlew -Pdistro=debian12 :app:assembleDebug
 // or with the environment variable DISTRO. The default is debian12.
 //
-// Templates can use these settings as @NAME@, see "values" below. Scripts can also include a file
-// of the distro with a line like "#@include apps.sh@".
+// Templates can use these settings as @NAME@, see "values" below. Scripts can also include a
+// file with a line like "#@include apps.sh@": the one in distros/<name>, or else in distros/shared,
+// which are for Debian.
 
 def id = (findProperty("distro") ?: System.getenv("DISTRO") ?: "debian12").toString()
 def dir = file("distros/$id")
@@ -52,7 +53,8 @@ ext.distro = [
     rootfsUrl: { -> "$releases/${get('rootfsTag')}/rootfs-${id}.tar.xz".toString() },
     fill  : { File template ->
         def text = template.getText("UTF-8").replaceAll(/(?m)^#@include ([a-z0-9.-]+)@\n/) { all, name ->
-            new File(dir, name).getText("UTF-8")
+            def own = new File(dir, name)
+            (own.isFile() ? own : new File(template.parentFile, name)).getText("UTF-8")
         }
         return text.replaceAll(/@([A-Z][A-Z0-9_]+)@/) { all, name ->
             if (!values.containsKey(name)) throw new GradleException("Unknown setting $all in $template")

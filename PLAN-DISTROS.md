@@ -118,7 +118,7 @@ We can't test other GPUs without another phone.
 
 - [ ] Build the Termux packages for `termux.debian13` (Claude). The last full build took a little over an hour on GitHub.
 - [ ] Write a workflow that builds the slim Debian 13 system on GitHub, instead of from a phone backup (Claude)
-- [ ] Write `setup-desktop-debian13.sh` with all 14 desktop choices (Claude)
+- [x] Write `setup-desktop-debian13.sh` with all 14 desktop choices (Claude). Debian 12 and 13 share it: only Budgie, the GNOME tray icons and Firefox needed changes
 - [ ] Add our graphics driver and the automatic GPU choice (Claude)
 - [ ] Build the app and run the [test list](#test-list) (both)
 - [ ] Publish the release (Ravi approves)

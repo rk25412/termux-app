@@ -98,7 +98,7 @@ if [ "$DISPLAY" = :@X11_DISPLAY@ ]; then
     [ "$GPU" = software ] || RUN=(/opt/gpu-driver/bin/gpu-run "$GPU")
     echo "Graphics: $GPU"
 fi
-case "$SESSION" in *gnome-session*)
+case "$SESSION" in *gnome-session*|*budgie-session*)
     # Use the proot-safe GNOME session and hide the same parts from autostart
     SD=/usr/share/gnome-session/sessions
     if [[ "$SESSION" =~ --session=([^ ]+) ]]; then
@@ -476,11 +476,13 @@ apt-get install -y sudo dbus-x11 tigervnc-standalone-server tigervnc-common \
 install_gpu_driver
 install_apps
 
-# Budgie runs through gnome-session: use its session file if present, so the
+# Budgie runs through a session manager: use its session file if present, so the
 # proot-safe copy (made by desktop-prep) can be used
 if [ "$c" = 8 ]; then
-    BS=$(ls /usr/share/gnome-session/sessions/ 2>/dev/null | grep -i '^budgie.*\.session$' | head -1)
-    [ -n "$BS" ] && SESSION="env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Budgie:GNOME gnome-session --builtin --session=${BS%.session}"
+    BS=$(ls /usr/share/gnome-session/sessions/ 2>/dev/null | grep -i 'budgie.*\.session$' | grep -v -- '-proot\.session$' | head -1)
+    # Newer versions have their own copy of gnome-session
+    BIN=gnome-session; command -v budgie-session >/dev/null && BIN=budgie-session
+    [ -n "$BS" ] && SESSION="env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Budgie:GNOME $BIN --builtin --session=${BS%.session}"
 fi
 # Openbox: start the tint2 taskbar with it
 if [ "$c" = 10 ]; then
@@ -503,7 +505,7 @@ if [ "$c" = 7 ]; then
     printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
     cat > /etc/dconf/db/local.d/00-ubuntu-look <<'DCONF'
 [org/gnome/shell]
-enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'appindicatorsupport@rgcjonas.gmail.com']
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com']
 favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop']
 
 [org/gnome/shell/extensions/dash-to-dock]
