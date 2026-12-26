@@ -18,12 +18,15 @@ jobs:
   build:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash # Stops when a command before a pipe fails
     steps:
       - name: Clone repository
         uses: actions/checkout@v6
 
       - name: Build the driver
-        run: docker run --rm -v "$PWD:/src" debian:bookworm /src/gpu-driver/build.sh /src/out
+        run: docker run --rm -v "$PWD:/src" debian:bookworm /src/gpu-driver/build.sh /src/out 2>&1 | tee run.log
 
       - name: Save the driver
         uses: actions/upload-artifact@v6
@@ -33,4 +36,11 @@ jobs:
           if-no-files-found: error
 
       - name: Test the driver in a clean Debian
-        run: docker run --rm -v "$PWD:/src" debian:bookworm /src/gpu-driver/test.sh /src/out/gpu-driver-debian12-arm64.tar.xz
+        run: docker run --rm -v "$PWD:/src" debian:bookworm /src/gpu-driver/test.sh /src/out/gpu-driver-debian12-arm64.tar.xz 2>&1 | tee run.log
+
+      - name: Show the reason for a failure on the run page
+        if: failure()
+        run: |
+          log="$(tail -n 45 run.log | tail -c 3800)"
+          log="${log//'%'/%25}"
+          echo "::error title=End of the log::${log//$'\n'/%0A}"

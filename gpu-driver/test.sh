@@ -11,24 +11,41 @@ apt-get install -qy --no-install-recommends xz-utils xvfb xauth mesa-utils vulka
     libgl1-mesa-dri libglx-mesa0 libegl-mesa0 python3
 tar -C / -xf "$1"
 
-echo "== All libraries load"
-for lib in "$P"/lib/libvulkan_freedreno.so "$P"/lib/libGLX_mesa.so.0 "$P"/lib/libEGL_mesa.so.0; do
-    LD_LIBRARY_PATH=$P/lib python3 -c 'import ctypes,os,sys; ctypes.CDLL(sys.argv[1], os.RTLD_NOW); print("OK", sys.argv[1])' "$lib"
-done
+failed=0
+check() { # <description> <command...>: reports a problem, and goes on with the next check
+    local out
+    if out=$("${@:2}" 2>&1); then
+        echo "OK      $1"
+    else
+        echo "FAILED  $1"
+        tail -n 12 <<< "$out"
+        failed=1
+    fi
+}
 
-echo "== Android's GPU interface is built in"
+loads() {
+    LD_LIBRARY_PATH=$P/lib python3 -c 'import ctypes,os,sys; ctypes.CDLL(sys.argv[1], os.RTLD_NOW)' "$1"
+}
+gl_version() { # <Mesa version> <command...>
+    local out
+    out=$(xvfb-run -a "${@:2}" 2>&1) || true
+    echo "$out"
+    grep -q "OpenGL version string.*Mesa $1" <<< "$out"
+}
+
+ls "$P/lib" "$P/share/vulkan/icd.d" "$P/share/glvnd/egl_vendor.d"
+for lib in libvulkan_freedreno.so libGLX_mesa.so.0 libEGL_mesa.so.0; do
+    check "$lib loads" loads "$P/lib/$lib"
+done
 for lib in "$P"/lib/libvulkan_freedreno.so "$P"/lib/libgallium*.so; do
-    grep -q kgsl-3d0 "$lib"
-    echo "OK $lib"
+    check "$(basename "$lib") supports Android's GPU interface" grep -q kgsl-3d0 "$lib"
 done
+check "Vulkan finds the driver" \
+    grep -q "$P/lib/libvulkan_freedreno.so" "$P/share/vulkan/icd.d/freedreno_icd.aarch64.json"
 
-echo "== gpu-run makes programs use this driver"
-grep -q "$P/lib/libvulkan_freedreno.so" "$P/share/vulkan/icd.d/freedreno_icd.aarch64.json"
-# No GPU here, so check it with software drawing. Debian's own Mesa is version 22.3.
-ours=$(xvfb-run -a "$P/bin/gpu-run" zink env -u MESA_LOADER_DRIVER_OVERRIDE \
-    LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe glxinfo -B)
-echo "$ours"
-grep -q 'OpenGL version string.*Mesa 27\.' <<< "$ours"
-debian=$(xvfb-run -a "$P/bin/gpu-run" software glxinfo -B)
-grep 'OpenGL version string.*Mesa 22\.' <<< "$debian"
-echo "All checks passed"
+# No GPU here, so check with software drawing that gpu-run selects this driver.
+# Debian's own Mesa is version 22.3.
+check "gpu-run uses this driver" gl_version '27\.' "$P/bin/gpu-run" zink \
+    env -u MESA_LOADER_DRIVER_OVERRIDE LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe glxinfo -B
+check "gpu-run software uses Debian's driver" gl_version '22\.' "$P/bin/gpu-run" software glxinfo -B
+exit $failed
