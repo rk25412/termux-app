@@ -7,7 +7,7 @@ Tick a box when the step is done. The name in brackets is who does it. The finis
 ## Status
 
 - [ ] Phase 0: Decisions
-- [ ] Phase 1: Prove that the GPU works, in the current Debian 12 app
+- [x] Phase 1: Prove that the GPU works, in the current Debian 12 app
 - [ ] Phase 2: Make the distro a build setting
 - [ ] Phase 3: Debian 13
 - [ ] Phase 4: Ubuntu 26.04
@@ -71,17 +71,17 @@ Uses the Debian 12 app that is already on the phone, so we know what is possible
 - [x] Compare the speed with software drawing, and check that the picture is correct (both). See the results below
 - [x] Test Firefox and one 3D program for 15 minutes each (both). The 3D program was `glmark2`, with all its scenes in a loop
 - [x] Decide how to make Firefox work: its tabs crash in proot, unless the sandbox for tabs is off (Ravi). It is turned off automatically, and the setup script explains the risk
-- [ ] Build VirGL for the app and test it on the same phone (Claude)
-- [ ] **Done when:** we have measured results for options 1, 2 and 3, and know which to ship
+- [x] Build VirGL for the app and test it on the same phone (Claude): `virgl/build.sh`
+- [x] **Done when:** we have measured results for options 1, 2 and 3, and know which to ship: Zink on Adreno phones, then VirGL, then software
 
 Results on the Adreno 830 with XFCE (2026-12-26), `glmark2` in frames per second:
 
-| Scene | Software | Zink | Directly on the GPU |
-|---|---|---|---|
-| Terrain, 800x600 | 8 | 906 | 177 |
-| Refraction, 800x600 | 16 | 1092 | 275 |
-| Terrain, 1080x1900 | 5 | 371 | 135 |
-| Refraction, 1080x1900 | 8 | 327 | 133 |
+| Scene | Software | Zink | Directly on the GPU | VirGL (2026-12-27) |
+|---|---|---|---|---|
+| Terrain, 800x600 | 8 | 906 | 177 | 105 |
+| Refraction, 800x600 | 16 | 1092 | 275 | 177 |
+| Terrain, 1080x1900 | 5 | 371 | 135 | 34 |
+| Refraction, 1080x1900 | 8 | 327 | 133 | 31 |
 
 Zink was the fastest in every scene we ran. All scenes that `glmark2` can check drew correctly with both GPU modes.
 
@@ -92,7 +92,16 @@ Zink was the fastest in every scene we ran. All scenes that `glmark2` can check 
 
 Firefox's tabs crash with software drawing too, so it isn't caused by the GPU. `MOZ_DISABLE_CONTENT_SANDBOX=1` stops it, but then a harmful website that breaks into a tab can reach the user's files in Debian.
 
-If Turnip is unstable on the Adreno 830, use VirGL on this GPU and keep Turnip for older Adreno models. We can't test other GPUs without another phone.
+VirGL, on the same phone:
+
+- The server must use the ANGLE that is part of Android (`--angle-system`). With Android's normal OpenGL driver, the Adreno driver crashed during `glmark2`. With ANGLE, all scenes that `glmark2` can check drew correctly.
+- 10 minutes of Firefox with a WebGL page and `glmark2` at the same time: no crash, Firefox stayed at 60 frames per second, and the battery went from 31.1 to 36.2 °C.
+- Chromium: WebGL at 60 frames per second, but it needs `--disable-gpu-rasterization`, or its text is unreadable. It also needs our patch 0017.
+- Debian 12's own Mesa is enough. The newer Mesa from Debian's backports was not faster.
+- `glxinfo` stops with an error, so the automatic GPU choice must check VirGL in another way.
+- Not tested: VS Code, phones with another GPU such as Mali, and phones without ANGLE.
+
+We can't test other GPUs without another phone.
 
 ## Phase 2: Make the distro a build setting
 
@@ -151,9 +160,14 @@ Easier than 26.04: it still has the classic `sudo`, the GNU core commands, and G
 - [x] Add GPU support to the Debian 12 setup script (Claude). `--gpu` adds it to a desktop that is already installed. Tested with XFCE
 - [x] Publish the GPU driver with the tag `gpu-driver-debian12-v1`, before a release with the new script (Claude, Ravi approves)
 - [x] Give the new setup script to people who already have Debian installed (Claude): app updates replace it once, and the start menu offers "Add GPU support". Tested on the phone, with the download from GitHub
-- [x] Let the setup script install common apps, with a yes/no question for each (Claude). `--apps` adds them to a desktop that is already installed. Firefox, Chromium and VS Code run without their sandbox, which can't work in proot. Tested on the phone: Firefox, Chromium, VS Code and the handy tools. Not tested: LibreOffice, VLC, GIMP and the developer tools
+- [x] Let the setup script install common apps, with a yes/no question for each (Claude). `--apps` adds them to a desktop that is already installed. Firefox, Chromium and VS Code run without their sandbox, which can't work in proot. Every app was installed and opened on the phone
 - [x] Bind an empty PCI device list in the start scripts (Claude). Android blocks the real one, and that stopped the GPU process of Chromium and VS Code. The other distros need this too
+- [x] Run the full setup with XFCE and all apps on a clean copy of the bundled Debian (Claude). No errors, and all final checks passed. VLC needed its plugin folder set, because it looks for it under the Android path. The other distros need this too
+- [x] Prepare 0.119.0 (Claude). The release page now takes its "What's new" part from `docs/whats-new.md`
+- [ ] Publish 0.119.0 with the tag `debian12-v0.119.0` (Ravi approves)
 - Only XFCE is tested on the GPU (Ravi's decision). KDE Plasma, Cinnamon, GNOME, Budgie and Enlightenment draw the whole desktop with OpenGL, which stayed black with XFCE's window manager, so they keep using software drawing. LXDE, LXQt and MATE use the GPU, untested
+- [ ] Add VirGL to the app (Claude): build the server into the APK, start it with the X11 desktop on phones where Zink doesn't work, and add `virgl` to `desktop-gpu`. Use software drawing for VS Code there until it is tested
+- [ ] Test VirGL on a phone with another GPU, such as Mali (Ravi, if you can get one)
 - [ ] Install all four apps on one phone (both)
 - [ ] Run two desktops at the same time, one with X11 and one with VNC, both with sound (both)
 - [ ] Stop one desktop, and check that the other keeps running (both)

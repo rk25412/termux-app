@@ -1,0 +1,54 @@
+Adds --angle-system, which uses the ANGLE that is part of Android. The OpenGL
+driver of the Adreno 830 crashes in glFenceSync when a program runs for a while.
+
+--- a/vtest/vtest_server.c
++++ b/vtest/vtest_server.c
+@@ -188,6 +188,7 @@
+ #define OPT_ANGLE_GL 400
+ #define OPT_ANGLE_VULKAN 401
+ #define OPT_ANGLE_NULL 402
++#define OPT_ANGLE_SYSTEM 403
+ 
+ static void vtest_server_parse_args(int argc, char **argv)
+ {
+@@ -208,6 +209,7 @@
+       {"angle-gl",            no_argument, NULL, OPT_ANGLE_GL},
+       {"angle-vulkan",        no_argument, NULL, OPT_ANGLE_VULKAN},
+       {"angle-null",          no_argument, NULL, OPT_ANGLE_NULL},
++      {"angle-system",        no_argument, NULL, OPT_ANGLE_SYSTEM},
+       {0, 0, 0, 0}
+    };
+ 
+@@ -268,6 +270,9 @@
+       case OPT_ANGLE_NULL:
+          server.angle_variant = "vulkan-null";
+          break;
++      case OPT_ANGLE_SYSTEM:
++         server.angle_variant = "system";
++         break;
+       default:
+          printf("Usage: %s [--no-fork] [--no-loop-or-fork] [--multi-clients] "
+                 "[--rendernode <dev>] [--socket-path <path>] "
+@@ -279,7 +284,7 @@
+                 " [--drm]"
+ #endif
+                 " [file]\n", argv[0],
+-                g_vrend_android_mode ? "[--angle-gl] [--angle-vulkan] [--angle-null]"
++                g_vrend_android_mode ? "[--angle-gl] [--angle-vulkan] [--angle-null] [--angle-system]"
+                                      : "[--use-egl-surfaceless] [--use-gles] [--no-virgl]");
+          exit(EXIT_FAILURE);
+          break;
+@@ -349,6 +354,13 @@
+       return;
+    }
+ 
++   if (!strcmp(server.angle_variant, "system")) {
++      epoxy_set_library_paths("/system/lib64/libEGL_angle.so",
++                              "/system/lib64/libGLESv1_CM_angle.so",
++                              "/system/lib64/libGLESv2_angle.so", NULL);
++      return;
++   }
++
+    const char *variant = server.angle_variant;
+    char egl_path[PATH_MAX], gles1_path[PATH_MAX], gles2_path[PATH_MAX];
+ 

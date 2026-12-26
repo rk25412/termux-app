@@ -1,0 +1,14 @@
+Chromium's window and WebGL pages stay blank with this feature, and its GPU
+process stops: "Failed to complete framebuffer 0x8d56".
+
+--- a/src/vrend/vrend_renderer.c
++++ b/src/vrend/vrend_renderer.c
+@@ -423,7 +423,7 @@
+    // On Adreno, this feature cannot be used.
+    // Maybe related to https://gitlab.freedesktop.org/virgl/virglrenderer/-/issues/223 
+    // and https://developer.qualcomm.com/forum/qdn-forums/software/adreno-gpu-sdk/34738
+-   if (g_vrend_android_mode && feature_id == feat_dual_src_blend) {
++   if (g_vrend_android_mode && (feature_id == feat_dual_src_blend || feature_id == feat_implicit_msaa)) {
+       return false;
+    }
+ #endif
