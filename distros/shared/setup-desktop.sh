@@ -497,7 +497,7 @@ fi
 
 # Enlightenment: its system helper only accepts members of groups such as sudo. Programs in
 # proot get Android's groups instead, so it shows an error at every start. Allow all users.
-if [ "$c" = 9 ] && [ -f /etc/enlightenment/system.conf ]; then
+if [ -f /etc/enlightenment/system.conf ]; then
     sed -i 's/^\(user: *\* *\)deny:/\1allow:/' /etc/enlightenment/system.conf
 fi
 
