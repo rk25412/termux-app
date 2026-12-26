@@ -1,0 +1,25 @@
+#!/bin/sh
+# Runs a program with the GPU driver in /opt/gpu-driver.
+#   gpu-run kgsl <program>       OpenGL directly on the Adreno GPU
+#   gpu-run zink <program>       OpenGL through Vulkan (Turnip)
+#   gpu-run software <program>   Debian's own software drawing, to compare with
+# Vulkan programs use Turnip with both kgsl and zink.
+P=/opt/gpu-driver
+usage() { sed -n '2,6s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -ge 2 ] || usage
+mode=$1; shift
+
+# The desktop turns the GPU off with this
+unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER MESA_LOADER_DRIVER_OVERRIDE
+
+case "$mode" in
+    software) export LIBGL_ALWAYS_SOFTWARE=1; exec "$@" ;;
+    kgsl|zink) export MESA_LOADER_DRIVER_OVERRIDE="$mode" ;;
+    *) usage ;;
+esac
+export LD_LIBRARY_PATH="$P/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export __GLX_VENDOR_LIBRARY_NAME=mesa
+export __EGL_VENDOR_LIBRARY_FILENAMES="$P/share/glvnd/egl_vendor.d/50_mesa.json"
+export VK_DRIVER_FILES="$P/share/vulkan/icd.d/freedreno_icd.aarch64.json"
+export VK_ICD_FILENAMES="$VK_DRIVER_FILES" # Older name, for older Vulkan loaders
+exec "$@"

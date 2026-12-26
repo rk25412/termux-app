@@ -45,6 +45,8 @@ What we know (checked 2026-12-26):
 - The Turnip drivers of Debian 13 and Ubuntu 26.04 can't use that device: they are built without Android's GPU interface (KGSL). We must build our own. Ubuntu 24.04 (Mesa 25.2) hasn't been checked, but we expect the same.
 - The Debian 13 version (Mesa 25.0) doesn't know the Adreno 830 at all. Mesa 26.1 and newer do, but people still report problems on this GPU.
 - The OpenGL drivers of Debian 13 and Ubuntu 26.04 already include Zink and VirGL. Still to check for Ubuntu 24.04.
+- The project [mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container) maintains Mesa with patches for proot and Termux:X11. It lists the Adreno 830 as working in proot, and has builds for Debian 13, Ubuntu 24.04 and Ubuntu 26.04, but not Debian 12. We build it ourselves from a fixed commit.
+- It can also run OpenGL directly on the Adreno GPU, without Zink. Phase 1 compares both ways.
 - The current scripts turn the GPU off with `LIBGL_ALWAYS_SOFTWARE=1`.
 
 Not possible or not planned:
@@ -62,9 +64,9 @@ Not possible or not planned:
 
 Uses the Debian 12 app that is already on the phone, so we know what is possible before building three apps.
 
-- [ ] Write a GitHub workflow that builds Turnip with KGSL support on arm64 (Claude)
+- [ ] Write a GitHub workflow that builds Turnip with KGSL support on arm64 (Claude): `gpu-driver/` and `gpu_driver.yml`
 - [ ] Test Vulkan inside Debian with `vulkaninfo` and `vkcube` (both)
-- [ ] Test OpenGL through Zink with `glmark2` in the built-in X11 screen (both)
+- [ ] Test OpenGL with `glmark2`, both through Zink and directly on the GPU, in the built-in X11 screen (both)
 - [ ] Find the fastest way to show the picture on the X11 screen without errors (Claude)
 - [ ] Compare the speed with software drawing, and check that the picture is correct (both)
 - [ ] Test Firefox and one 3D program for 15 minutes each (both)

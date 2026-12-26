@@ -1,0 +1,36 @@
+name: GPU driver
+
+# Builds the Adreno graphics driver for Debian 12 and saves it as an artifact of the run.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - termux-debian12-x11
+    paths:
+      - 'gpu-driver/**'
+      - '.github/workflows/gpu_driver.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+
+      - name: Build the driver
+        run: docker run --rm -v "$PWD:/src" debian:bookworm /src/gpu-driver/build.sh /src/out
+
+      - name: Save the driver
+        uses: actions/upload-artifact@v6
+        with:
+          name: gpu-driver-debian12
+          path: out/
+          if-no-files-found: error
+
+      - name: Test the driver in a clean Debian
+        run: docker run --rm -v "$PWD:/src" debian:bookworm /src/gpu-driver/test.sh /src/out/gpu-driver-debian12-arm64.tar.xz
