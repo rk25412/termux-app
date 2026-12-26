@@ -126,8 +126,8 @@ We can't test other GPUs without another phone.
 - [ ] Run the [test list](#test-list) (both)
   - [x] Desktop setup with Cinnamon, X11, VNC from the Mac, SSH on port 8023, `sudo`, sound server (not listened to), GPU chosen automatically
   - [x] Desktops of Debian 12 and 13 at the same time. Stopping one doesn't affect the other
-  - [ ] Budgie and Enlightenment start without their error messages
-  - [ ] XFCE on the GPU, with Firefox
+  - [ ] Budgie and Enlightenment start without their error messages (Ravi, later)
+  - [ ] XFCE on the GPU, with Firefox (Ravi, later)
   - [ ] Installing an app update keeps the system, users and files
 - [ ] Publish the release (Ravi approves)
 
