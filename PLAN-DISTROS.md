@@ -67,9 +67,10 @@ Uses the Debian 12 app that is already on the phone, so we know what is possible
 - [x] Write a GitHub workflow that builds Turnip with KGSL support on arm64 (Claude): `gpu-driver/` and `gpu_driver.yml`
 - [x] Test Vulkan inside Debian with `vulkaninfo` and `vkcube` (both)
 - [x] Test OpenGL with `glmark2`, both through Zink and directly on the GPU, in the built-in X11 screen (both). Needs Termux:X11 `f5870064` or newer: older versions crash as soon as a program uses the GPU
-- [ ] Find the fastest way to show the picture on the X11 screen without errors (Claude)
+- [x] Find the fastest way to show the picture on the X11 screen without errors (Claude): Zink, with the fixed Termux:X11
 - [x] Compare the speed with software drawing, and check that the picture is correct (both). See the results below
-- [ ] Test Firefox and one 3D program for 15 minutes each (both)
+- [x] Test Firefox and one 3D program for 15 minutes each (both). The 3D program was `glmark2`, with all its scenes in a loop
+- [ ] Decide how to make Firefox work: its tabs crash in proot, unless the sandbox for tabs is off (Ravi)
 - [ ] Build VirGL for the app and test it on the same phone (Claude)
 - [ ] **Done when:** we have measured results for options 1, 2 and 3, and know which to ship
 
@@ -83,6 +84,13 @@ Results on the Adreno 830 with XFCE (2026-12-26), `glmark2` in frames per second
 | Refraction, 1080x1900 | 8 | 327 | 133 |
 
 Zink was the fastest in every scene we ran. All scenes that `glmark2` can check drew correctly with both GPU modes.
+
+15 minutes each with Zink, without a crash:
+
+- Firefox with a WebGL page: 53 to 60 frames per second, against 19 with software drawing. The battery went from 32.8 to 33.7 °C. WebGL only starts with `webgl.force-enabled`.
+- `glmark2` at 1080x1500: the battery went from 33.7 to 40.1 °C. Most scenes were up to 17% slower at the end, one was 24% slower.
+
+Firefox's tabs crash with software drawing too, so it isn't caused by the GPU. `MOZ_DISABLE_CONTENT_SANDBOX=1` stops it, but then a harmful website that breaks into a tab can reach the user's files in Debian.
 
 If Turnip is unstable on the Adreno 830, use VirGL on this GPU and keep Turnip for older Adreno models. We can't test other GPUs without another phone.
 
