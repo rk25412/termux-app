@@ -93,12 +93,12 @@ The Java code and namespace stay under `com.termux`.
 
 Test on the phone (both):
 
-- [ ] Fresh install
-- [ ] App update keeps the existing Debian
-- [ ] Desktop in the built-in X11 screen
-- [ ] Desktop over VNC
+- [x] Fresh install
+- [x] App update keeps the existing Debian
+- [x] Desktop in the built-in X11 screen
+- [x] Desktop over VNC
 - [ ] Sound
-- [ ] SSH
+- [x] SSH
 - [ ] Low storage shows a clear error
 
 Release:
