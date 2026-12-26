@@ -58,6 +58,12 @@
             <intent-filter tools:node="removeAll" />
         </activity>
 
+        <!-- Only captures special keys of physical keyboards. In some countries, Play Protect blocks apps with an
+             accessibility service when they are installed from a browser or file manager. -->
+        <service
+            android:name="com.termux.x11.utils.KeyInterceptor"
+            tools:node="remove" />
+
         <activity
             android:name=".app.TermuxActivity"
             android:exported="true"

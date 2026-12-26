@@ -121,6 +121,7 @@ Release:
 - `pkg install` won't work without our own package repo. `apt` inside Debian works normally.
 - Google Play isn't an option: the app must target SDK 28 to run programs from its data folder.
 - arm64 phones only.
+- The X11 screen can't capture system shortcuts of physical keyboards, such as Alt+Tab. That needs an accessibility service, which makes Play Protect block the install in some countries.
 - LXDE: starting `lxterminal` from the **Run** window does nothing. Use the menu instead.
 - Google Play Protect may block the install with "Unsafe app blocked", because the app targets SDK 28. Tap **More details > Install anyway**; **Got it** cancels the install. Put this in the release notes.
 
