@@ -64,14 +64,25 @@ Not possible or not planned:
 
 Uses the Debian 12 app that is already on the phone, so we know what is possible before building three apps.
 
-- [ ] Write a GitHub workflow that builds Turnip with KGSL support on arm64 (Claude): `gpu-driver/` and `gpu_driver.yml`
-- [ ] Test Vulkan inside Debian with `vulkaninfo` and `vkcube` (both)
-- [ ] Test OpenGL with `glmark2`, both through Zink and directly on the GPU, in the built-in X11 screen (both)
+- [x] Write a GitHub workflow that builds Turnip with KGSL support on arm64 (Claude): `gpu-driver/` and `gpu_driver.yml`
+- [x] Test Vulkan inside Debian with `vulkaninfo` and `vkcube` (both)
+- [x] Test OpenGL with `glmark2`, both through Zink and directly on the GPU, in the built-in X11 screen (both). Needs Termux:X11 `f5870064` or newer: older versions crash as soon as a program uses the GPU
 - [ ] Find the fastest way to show the picture on the X11 screen without errors (Claude)
-- [ ] Compare the speed with software drawing, and check that the picture is correct (both)
+- [x] Compare the speed with software drawing, and check that the picture is correct (both). See the results below
 - [ ] Test Firefox and one 3D program for 15 minutes each (both)
 - [ ] Build VirGL for the app and test it on the same phone (Claude)
 - [ ] **Done when:** we have measured results for options 1, 2 and 3, and know which to ship
+
+Results on the Adreno 830 with XFCE (2026-12-26), `glmark2` in frames per second:
+
+| Scene | Software | Zink | Directly on the GPU |
+|---|---|---|---|
+| Terrain, 800x600 | 8 | 906 | 177 |
+| Refraction, 800x600 | 16 | 1092 | 275 |
+| Terrain, 1080x1900 | 5 | 371 | 135 |
+| Refraction, 1080x1900 | 8 | 327 | 133 |
+
+Zink was the fastest in every scene we ran. All scenes that `glmark2` can check drew correctly with both GPU modes.
 
 If Turnip is unstable on the Adreno 830, use VirGL on this GPU and keep Turnip for older Adreno models. We can't test other GPUs without another phone.
 
