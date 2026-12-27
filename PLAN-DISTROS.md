@@ -133,6 +133,16 @@ We can't test other GPUs without another phone.
 
 ## Phase 4: Ubuntu 26.04 LTS
 
+**Paused on 2026-12-27 (Ravi's decision). Nothing is built or pushed until Ravi says to go on.** State:
+
+- Termux packages: the build was cancelled. To start it again, push the tag `ubuntu2604-bootstrap-v1` of termux-packages again (delete it on GitHub first). GitHub had paused builds in that repository once because of heavy use; Ravi turned them back on
+- Graphics driver: built and tested on GitHub (run 52075923623), not published, not tried on the phone
+- Linux system: built, but its tests failed (run 52075923720). To fix:
+  - Ubuntu's snap version of Firefox is still chosen over Mozilla's: the version rule in `rootfs/ubuntu-preferences` has no effect. Idea: block by origin (Ubuntu) instead
+  - The developer tools can't be installed: Ubuntu's `build-essential` needs `coreutils-from-uutils` (the Rust core commands), which we block. Check on the phone whether the Rust commands really fail in proot, then decide
+- Desktop setup script: written (`distros/ubuntu2604/desktops.sh`, `distros/shared/ubuntu/browsers.sh`), never run on a phone. GNOME and Budgie are left out: neither runs on X11 any more
+- The Debian scripts share changed parts since commit b43319f6. Check them before the next Debian release
+
 - [ ] Build the Termux packages for `termux.ubuntu2604` (Claude)
 - [ ] Build the slim system from Ubuntu's official arm64 base image (Claude)
 - [ ] Replace `sudo-rs` with the classic `sudo`. `sudo-rs` refuses to work in proot (Claude)
