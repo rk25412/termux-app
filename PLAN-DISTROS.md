@@ -123,11 +123,11 @@ We can't test other GPUs without another phone.
 - [x] Fix the "Oh no! Something has gone wrong" screen when Budgie starts, also in the shared setup script (Claude). Tested on Debian 12. Debian 13 has a newer Budgie, so check it there
 - [x] Add our graphics driver and the automatic GPU choice (Claude)
 - [x] Build the app and install it next to Debian 12. The first start, `apt`, the time zone and the X11 server work (Claude)
-- [ ] Run the [test list](#test-list) (both)
+- [x] Run the [test list](#test-list) (both)
   - [x] Desktop setup with Cinnamon, X11, VNC from the Mac, SSH on port 8023, `sudo`, sound server (not listened to), GPU chosen automatically
   - [x] Desktops of Debian 12 and 13 at the same time. Stopping one doesn't affect the other
-  - [ ] Budgie and Enlightenment start without their error messages (Ravi, later)
-  - [ ] XFCE on the GPU, with Firefox (Ravi, later)
+  - [x] Budgie and Enlightenment start without their error messages (Ravi)
+  - [x] XFCE on the GPU, with Firefox (Ravi)
   - [x] Installing an app update keeps the system, users and files
 - [ ] Publish the release (Ravi approves)
 
