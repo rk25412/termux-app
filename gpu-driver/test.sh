@@ -1,12 +1,12 @@
 #!/bin/bash
-# Checks a built driver in a clean arm64 container of its Debian version, without a GPU:
+# Checks a built driver in a clean arm64 container of its distro, without a GPU:
 #   gpu-driver/test.sh <driver .tar.xz>
 set -euo pipefail
 P=/opt/gpu-driver
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-# Only what a Debian desktop has anyway, plus tools for the test
+# Only what a desktop has anyway, plus tools for the test
 apt-get install -qy --no-install-recommends xz-utils xvfb xauth mesa-utils vulkan-tools \
     libgl1-mesa-dri libglx-mesa0 libegl-mesa0 python3
 tar -C / -xf "$1"
@@ -44,9 +44,9 @@ check "Vulkan finds the driver" \
     grep -q "$P/lib/libvulkan_freedreno.so" "$P/share/vulkan/icd.d/freedreno_icd.aarch64.json"
 
 # No GPU here, so check with software drawing that gpu-run selects this driver.
-# Debian's own Mesa is older than this driver.
+# The system's own Mesa is older than this driver.
 own="$(dpkg-query -W -f '${Version}' libgl1-mesa-dri | cut -d. -f1)"
 check "gpu-run uses this driver" gl_version '27\.' "$P/bin/gpu-run" zink \
     env -u MESA_LOADER_DRIVER_OVERRIDE LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe glxinfo -B
-check "gpu-run software uses Debian's driver" gl_version "$own\." "$P/bin/gpu-run" software glxinfo -B
+check "gpu-run software uses the system's driver" gl_version "$own\." "$P/bin/gpu-run" software glxinfo -B
 exit $failed

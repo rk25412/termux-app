@@ -1,0 +1,11 @@
+# Packages that can't work in proot are never installed, not even as a recommended package:
+# sudo-rs refuses to run (the classic sudo is used), the Rust core commands have problems
+# (the GNU ones are used), and snap can't run.
+Package: sudo-rs coreutils-from-uutils snapd
+Pin: release *
+Pin-Priority: -1
+
+# These only install a snap. setup-desktop gets browsers from Mozilla and Google.
+Package: firefox firefox-locale-* chromium-* thunderbird thunderbird-locale-*
+Pin: version *1snap1*
+Pin-Priority: -1

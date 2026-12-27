@@ -1,6 +1,6 @@
 name: GPU driver
 
-# Builds the Adreno graphics driver for each Debian version, and saves it as an artifact of the run.
+# Builds the Adreno graphics driver for each distro, and saves it as an artifact of the run.
 
 on:
   workflow_dispatch:
@@ -24,6 +24,7 @@ jobs:
         include:
           - { distro: debian12, image: 'debian:bookworm' }
           - { distro: debian13, image: 'debian:trixie' }
+          - { distro: ubuntu2604, image: 'ubuntu:26.04' }
     defaults:
       run:
         shell: bash # Stops when a command before a pipe fails
@@ -41,7 +42,10 @@ jobs:
           path: out/
           if-no-files-found: error
 
-      - name: Test the driver in a clean Debian
+      - name: Show the checksum on the run page
+        run: echo "::notice title=SHA-256::$(cat out/*.sha256)"
+
+      - name: Test the driver in a clean system
         run: docker run --rm -v "$PWD:/src" ${{ matrix.image }} /src/gpu-driver/test.sh /src/out/gpu-driver-${{ matrix.distro }}-arm64.tar.xz 2>&1 | tee run.log
 
       - name: Show the reason for a failure on the run page

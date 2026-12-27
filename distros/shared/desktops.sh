@@ -40,3 +40,39 @@ while true; do
     esac
     break
 done
+
+# Ubuntu look: system-wide GNOME defaults (Yaru theme, dock on the left,
+# app indicators, minimize/maximize buttons). Users can still change them.
+setup_look() {
+    [ "$NAME" = "Ubuntu-style GNOME" ] || return
+    mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+    printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+    cat > /etc/dconf/db/local.d/00-ubuntu-look <<'DCONF'
+[org/gnome/shell]
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com']
+favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop']
+
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='LEFT'
+disable-overview-on-startup=true
+extend-height=true
+dock-fixed=true
+dash-max-icon-size=40
+show-trash=true
+click-action='minimize'
+
+[org/gnome/desktop/interface]
+gtk-theme='Yaru'
+icon-theme='Yaru'
+cursor-theme='Yaru'
+color-scheme='prefer-light'
+enable-animations=false
+
+[org/gnome/desktop/wm/preferences]
+button-layout=':minimize,maximize,close'
+
+[org/gnome/desktop/sound]
+theme-name='Yaru'
+DCONF
+    dconf update
+}

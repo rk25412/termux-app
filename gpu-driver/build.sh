@@ -1,9 +1,10 @@
 #!/bin/bash
 # Builds Mesa with support for Android's Adreno GPU interface (KGSL), for use inside
-# Debian. Run it as root in a debian:bookworm or debian:trixie arm64 container:
+# the Linux system of an app. Run it as root in an arm64 container of that system, such as
+# debian:trixie or ubuntu:26.04:
 #   gpu-driver/build.sh <distro, such as debian12> <output folder>
 #
-# Everything goes into /opt/gpu-driver, so Debian's own Mesa stays untouched and
+# Everything goes into /opt/gpu-driver, so the system's own Mesa stays untouched and
 # software drawing keeps working. Programs only use this driver through gpu-run.
 set -euo pipefail
 

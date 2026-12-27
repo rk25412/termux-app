@@ -3,7 +3,7 @@ choose_apps() {
     echo
     echo "================= Choose your apps ================="
     ask_yn "Firefox (web browser)?" y && APPS+=(firefox)
-    ask_yn "Chromium (web browser)?" n && APPS+=(chromium)
+    ask_yn "$CHROMIUM (web browser)?" n && APPS+=(chromium)
     ask_yn "VS Code (code editor, from Microsoft, 240 MB download)?" n && APPS+=(vscode)
     ask_yn "LibreOffice (documents, spreadsheets, presentations)?" n && APPS+=(libreoffice)
     ask_yn "VLC (video and music player)?" n && APPS+=(vlc)
@@ -15,8 +15,8 @@ choose_apps() {
 
 # The security sandboxes of browsers and VS Code can't work in proot. They would crash or
 # not start, so turn them off, and hide the warnings that would show at every start.
-setup_firefox() {
-    cat > /etc/firefox-esr/no-sandbox.js <<'JS'
+setup_firefox() {  # <folder for default settings> <program folder>
+    cat > "$1/no-sandbox.js" <<'JS'
 // Written by @SETUP_SCRIPT@
 pref("security.sandbox.content.level", 0);
 pref("general.config.filename", "no-sandbox.cfg");
@@ -24,7 +24,7 @@ pref("general.config.obscure_value", 0);
 pref("general.config.sandbox_enabled", false);
 JS
     # Firefox has no setting to hide the warning. The first line of this file is always ignored.
-    cat > /usr/lib/firefox-esr/no-sandbox.cfg <<'JS'
+    cat > "$2/no-sandbox.cfg" <<'JS'
 // Written by @SETUP_SCRIPT@
 try {
   const { SandboxUtils } = ChromeUtils.importESModule("resource://gre/modules/SandboxUtils.sys.mjs");
@@ -36,11 +36,7 @@ try {
 JS
 }
 
-setup_chromium() {
-    echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/no-sandbox
-    mkdir -p /etc/chromium/policies/managed
-    echo '{ "CommandLineFlagSecurityWarningsEnabled": false }' > /etc/chromium/policies/managed/no-sandbox.json
-}
+#@include browsers.sh@
 
 install_vscode() {
     dpkg -s code >/dev/null 2>&1 && return
@@ -60,8 +56,8 @@ install_apps() {  # Problems with one app don't stop the others
         echo
         echo ">>> Installing $app ..."
         case "$app" in
-            firefox)     apt-get install -y firefox-esr && setup_firefox ;;
-            chromium)    apt-get install -y chromium && setup_chromium ;;
+            firefox)     install_firefox ;;
+            chromium)    install_chromium ;;
             vscode)      install_vscode ;;
             libreoffice) apt-get install -y libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 ;;
             vlc)         apt-get install -y vlc ;;

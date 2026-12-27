@@ -459,8 +459,8 @@ fi
 #@include desktops.sh@
 
 # Alacarte (menu editor) for the full desktops, whose menus read standard
-# app shortcuts. Window managers (10-14) use their own menu files, so skip.
-[ "$c" -le 9 ] && PKGS="$PKGS alacarte"
+# app shortcuts. Window managers use their own menu files, so skip.
+case "$NAME" in Openbox|IceWM|Fluxbox|i3|"Window Maker") ;; *) PKGS="$PKGS alacarte" ;; esac
 
 choose_apps
 
@@ -505,40 +505,8 @@ fi
 echo "$SESSION" > "$STATE/session"
 echo "$NAME"    > "$STATE/de_name"
 
-# Ubuntu look: system-wide GNOME defaults (Yaru theme, dock on the left,
-# app indicators, minimize/maximize buttons). Users can still change them.
-if [ "$NAME" = "Ubuntu-style GNOME" ]; then
-    mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
-    printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
-    cat > /etc/dconf/db/local.d/00-ubuntu-look <<'DCONF'
-[org/gnome/shell]
-enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com']
-favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop']
-
-[org/gnome/shell/extensions/dash-to-dock]
-dock-position='LEFT'
-disable-overview-on-startup=true
-extend-height=true
-dock-fixed=true
-dash-max-icon-size=40
-show-trash=true
-click-action='minimize'
-
-[org/gnome/desktop/interface]
-gtk-theme='Yaru'
-icon-theme='Yaru'
-cursor-theme='Yaru'
-color-scheme='prefer-light'
-enable-animations=false
-
-[org/gnome/desktop/wm/preferences]
-button-layout=':minimize,maximize,close'
-
-[org/gnome/desktop/sound]
-theme-name='Yaru'
-DCONF
-    dconf update
-fi
+# Settings for the look of the desktop, if desktops.sh has them
+[ "$(type -t setup_look)" = function ] && setup_look
 
 # Make sudo usable inside proot
 chown root:root /usr/bin/sudo && chmod 4755 /usr/bin/sudo
@@ -654,7 +622,7 @@ echo "VNC : ./start-vnc-<user>.sh [1280x720] [local], then connect to the addres
 echo "      (devices on the same Wi-Fi can connect too, unless you add 'local')"
 echo "GPU : used by X11 if it works. Change it inside @DISTRO_NAME@ with: sudo desktop-gpu"
 echo
-echo "Security: Firefox, Chromium and VS Code run without their security sandbox, which"
+echo "Security: The web browsers and VS Code run without their security sandbox, which"
 echo "can't work here. A harmful website could reach your files in @DISTRO_NAME@, so be careful"
 echo "with sites you don't trust."
 echo

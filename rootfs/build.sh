@@ -16,8 +16,17 @@ R="$WORK/$DIR"
 echo "== Installing packages in $IMAGE"
 # tzdata-legacy: phones can use old time zone names, such as Asia/Calcutta
 docker rm -f rootfs >/dev/null 2>&1 || true
-docker run --name rootfs -e DEBIAN_FRONTEND=noninteractive "$IMAGE" bash -euc '
+docker run --name rootfs -e DEBIAN_FRONTEND=noninteractive \
+    -e UBUNTU_PREFERENCES="$(cat rootfs/ubuntu-preferences)" "$IMAGE" bash -euc '
+    . /etc/os-release
+    if [ "$ID" = ubuntu ]; then
+        echo "$UBUNTU_PREFERENCES" > /etc/apt/preferences.d/proot
+    fi
     apt-get update -q
+    if [ -L /usr/bin/ls ] && dpkg -s coreutils-from-uutils >/dev/null 2>&1; then
+        apt-get install -qy --allow-remove-essential coreutils-from-gnu coreutils-from-uutils-
+        apt-get purge -qy rust-coreutils
+    fi
     apt-get upgrade -qy
     apt-get install -qy --no-install-recommends \
         nano openssh-client openssh-server ca-certificates procps tzdata tzdata-legacy

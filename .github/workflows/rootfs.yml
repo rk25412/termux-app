@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        distro: [debian13]
+        distro: [debian13, ubuntu2604]
     steps:
       - name: Clone repository
         uses: actions/checkout@v6
