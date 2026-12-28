@@ -7,7 +7,7 @@ This is an unofficial fork of [termux/termux-app](https://github.com/termux/term
 | App | Status |
 |---|---|
 | **Debian 12** | [Download](https://github.com/rk25412/termux-app/releases?q=debian12-v&expanded=true) |
-| **Debian 13** | Tested, not released yet |
+| **Debian 13** | [Download](https://github.com/rk25412/termux-app/releases?q=debian13-v&expanded=true) |
 | **Ubuntu 26.04 LTS** | In development, paused for now |
 | **Ubuntu 24.04 LTS** | Planned |
 
@@ -29,7 +29,7 @@ The apps have different package names, so they can be installed next to each oth
 
 ## Install
 
-1. Download the `.apk` file from the [releases page](https://github.com/rk25412/termux-app/releases?q=debian12-v&expanded=true) and open it.
+1. Download the `.apk` file of the app you want, using the links above, and open it.
 2. If Google Play Protect shows "Unsafe app blocked", tap **More details**, then **Install anyway**. The warning appears because the app targets an older Android version, which it needs to run Linux programs.
 3. Open the app and wait until the Linux system is unpacked.
 4. In the menu, choose **Set up desktop and users**. Pick a desktop and apps, then create a user. If you are unsure, take XFCE: it is light and works best.
@@ -37,15 +37,15 @@ The apps have different package names, so they can be installed next to each oth
 
 To update, install the new APK over the old one. Your files and desktop stay. **Uninstalling the app deletes the Linux system and all files in it.**
 
-If the app closes in the background or shows `signal 9`, see [Keep Debian 12 running in the background](docs/background-settings.md).
+If the app closes in the background or shows `signal 9`, see [Keep the app running in the background](docs/background-settings.md).
 
 ## Use
 
 | To do this | Do this |
 |---|---|
 | Stop a desktop | Press Ctrl+C in the session that started it |
-| Connect with VNC | Choose **Desktop (VNC)** and a screen size, then connect to the address it shows. In Debian 12 the port is 5901 |
-| Add apps later | Choose **Termux shell (without Debian)** and run `./setup-desktop-debian12.sh --apps` |
+| Connect with VNC | Choose **Desktop (VNC)** and a screen size, then connect to the address it shows. The port is 5901 in Debian 12, and 5902 in Debian 13 |
+| Add apps later | Choose **Termux shell (without Debian)** and run `./setup-desktop-debian12.sh --apps`, or `./setup-desktop-debian13.sh --apps` in Debian 13 |
 | Turn off the GPU, for example if the picture is black | Run `sudo desktop-gpu software` in Debian, then restart the desktop. `auto` turns it on again |
 | Open phone storage | Allow storage access for the app in Android's settings, then open the `sdcard` folder in your home folder |
 

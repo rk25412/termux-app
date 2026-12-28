@@ -1,4 +1,6 @@
-# Keep Debian 12 running in the background
+# Keep the app running in the background
+
+This guide is for all apps of this project. It uses Debian 12 as the example, so look for the name of your app instead.
 
 Android closes background apps to save battery. That can stop your desktop, an SSH connection or a long `apt` install while the screen is off or another app is open.
 
